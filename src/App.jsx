@@ -3550,28 +3550,65 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   style={{ fontWeight: 600, letterSpacing: '0.03em' }}
                   required
                 />
-                {tenants.length > 0 && (
-                  <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Tenants:</span>
-                    {tenants.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setLoginTenantId(t.id)}
-                        style={{
-                          fontSize: '0.7rem',
-                          padding: '1px 7px',
-                          background: loginTenantId === t.id ? '#dbeafe' : '#f1f5f9',
-                          color: loginTenantId === t.id ? '#1d4ed8' : '#475569',
-                          border: loginTenantId === t.id ? '1px solid #93c5fd' : '1px solid #e2e8f0',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {t.id} {t.name ? `(${t.name})` : ''}
-                      </button>
-                    ))}
+                {tenants.length > 0 ? (
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <HelpCircle size={12} color="#2563eb" />
+                        <span>Or select your institution to auto-fill Tenant ID:</span>
+                      </span>
+                    </div>
+                    <select
+                      className="form-input"
+                      style={{ fontSize: '0.78rem', padding: '6px 10px', background: '#f8fafc', borderColor: '#cbd5e1', cursor: 'pointer' }}
+                      value={loginTenantId}
+                      onChange={(e) => {
+                        const selId = e.target.value;
+                        setLoginTenantId(selId);
+                        // Auto-fill tenant super admin email if available
+                        const tAdmin = users.find((u) => u.tenantId === selId && u.role === 'tenant_admin');
+                        if (tAdmin) {
+                          setLoginEmail(tAdmin.email);
+                        }
+                      }}
+                    >
+                      <option value="">-- Choose from registered institutions --</option>
+                      {tenants.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name || t.id} (ID: {t.id})
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 2 }}>
+                      <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Quick Pick:</span>
+                      {tenants.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setLoginTenantId(t.id);
+                            const tAdmin = users.find((u) => u.tenantId === t.id && u.role === 'tenant_admin');
+                            if (tAdmin) setLoginEmail(tAdmin.email);
+                          }}
+                          style={{
+                            fontSize: '0.68rem',
+                            padding: '1px 6px',
+                            background: loginTenantId === t.id ? '#dbeafe' : '#f1f5f9',
+                            color: loginTenantId === t.id ? '#1d4ed8' : '#475569',
+                            border: loginTenantId === t.id ? '1px solid #93c5fd' : '1px solid #e2e8f0',
+                            borderRadius: 4,
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {t.id}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ marginTop: 8, padding: '8px 12px', background: '#eff6ff', borderRadius: 6, border: '1px solid #bfdbfe', fontSize: '0.74rem', color: '#1e40af', lineHeight: 1.4 }}>
+                    ℹ️ <strong>First-Time Setup:</strong> No institutional tenants created yet. If you are the Platform Admin, click <strong>"Platform Admin"</strong> above to log in and create your first organization/tenant.
                   </div>
                 )}
               </div>
@@ -4820,6 +4857,13 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       {/* 4. Active Branch vs Compulsory Default Branch Context Banner */}
       <div className="context-banner">
         <div className="context-banner-info">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            🏢 <strong>Tenant ID:</strong>{' '}
+            <span style={{ background: '#e0e7ff', color: '#3730a3', padding: '1px 7px', borderRadius: 4, fontWeight: 700, fontSize: '0.78rem', letterSpacing: '0.02em' }}>
+              {activeTenantId || (currentUser.role === 'super_admin' ? 'Global Platform' : 'None')}
+            </span>
+          </span>
+          <span>•</span>
           <span>
             📍 <strong>Active Branch:</strong> {activeBranch?.name} ({activeOrg?.name})
           </span>
