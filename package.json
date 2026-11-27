@@ -9,6 +9,7 @@
     "deploy": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
     "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
     "deploy:cloudflare": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
+    "deploy:firebase": "npm run build && firebase deploy --only hosting",
     "lint": "eslint .",
     "preview": "vite preview"
   },
