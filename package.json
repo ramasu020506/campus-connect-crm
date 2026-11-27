@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "deploy": "npm run build && npx wrangler deploy",
-    "deploy:cloudflare": "npm run build && npx wrangler deploy",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
+    "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
+    "deploy:cloudflare": "npm run build && npx wrangler pages deploy dist --project-name campus-connect-crm-pages",
     "lint": "eslint .",
     "preview": "vite preview"
   },
