@@ -364,16 +364,16 @@ export const INITIAL_USERS = [
   {
     id: "usr-102",
     tenantId: "TNT-84012",
-    name: "Priya Patel",
-    email: "priya.patel@edugroup.io",
+    name: "Rahman",
+    email: "rahman.rjy@gmail.com",
     role: "tenant_admin",
-    password: "Priya#Edu2026",
+    password: "Rahman@777",
     phone: "+91 98765 00002",
     assignedBranchIds: ["branch-1", "branch-2", "branch-3"],
     primaryBranchId: "branch-1", // Compulsory Default Branch (Branch A)
     assignedGroupIds: ["grp-1", "grp-2", "grp-4"],
     status: "Active",
-    lastLogin: "2026-11-18 08:45",
+    lastLogin: "2026-11-26 21:55",
   },
   {
     id: "usr-103",
@@ -495,7 +495,7 @@ export const INITIAL_USER_BRANCH_ACCESS = [
   { id: "uba-101-3", tenantId: "TNT-84012", userId: "usr-101", branchId: "branch-3", isDefault: false, createdAt: "2026-01-15", updatedAt: "2026-01-15" },
   { id: "uba-101-4", tenantId: "TNT-84012", userId: "usr-101", branchId: "branch-4", isDefault: false, createdAt: "2026-01-15", updatedAt: "2026-01-15" },
 
-  // Priya Patel (usr-102) - Tenant Admin: branches 1, 2, 3. Default: branch-1
+  // Rahman (usr-102) - Tenant Admin: branches 1, 2, 3. Default: branch-1
   { id: "uba-102-1", tenantId: "TNT-84012", userId: "usr-102", branchId: "branch-1", isDefault: true, createdAt: "2026-01-15", updatedAt: "2026-01-15" },
   { id: "uba-102-2", tenantId: "TNT-84012", userId: "usr-102", branchId: "branch-2", isDefault: false, createdAt: "2026-01-15", updatedAt: "2026-01-15" },
   { id: "uba-102-3", tenantId: "TNT-84012", userId: "usr-102", branchId: "branch-3", isDefault: false, createdAt: "2026-01-15", updatedAt: "2026-01-15" },
@@ -1099,8 +1099,8 @@ export const INITIAL_LEADS = [
     notes: "Shared the portfolio review guidelines and faculty mentor profile.",
     createdAt: "2026-11-16",
     ownerId: "usr-102",
-    ownerName: "Priya Patel",
-    assignedTo: "Priya Patel",
+    ownerName: "Rahman",
+    assignedTo: "Rahman",
     source: "Walk-in",
     dropReason: null,
     dropRemarks: null,
@@ -1141,8 +1141,8 @@ export const INITIAL_LEADS = [
     notes: "Provisional admission letter issued. Awaiting original graduation certificates.",
     createdAt: "2026-11-17",
     ownerId: "usr-102",
-    ownerName: "Priya Patel",
-    assignedTo: "Priya Patel",
+    ownerName: "Rahman",
+    assignedTo: "Rahman",
     source: "Website Inquiry Form",
     dropReason: null,
     dropRemarks: null,

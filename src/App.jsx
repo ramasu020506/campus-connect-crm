@@ -125,7 +125,24 @@ export default function App() {
   const [users, setUsers] = useState(() => {
     try {
       const saved = localStorage.getItem('cc_saas_users_v6');
-      return saved ? JSON.parse(saved) : INITIAL_USERS;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Ensure Rahman (rahman.rjy@gmail.com / Rahman@777) is the Tenant Admin
+        return parsed.map((u) => {
+          if (u.id === 'usr-102' || u.role === 'tenant_admin') {
+            return {
+              ...u,
+              id: 'usr-102',
+              name: 'Rahman',
+              email: 'rahman.rjy@gmail.com',
+              role: 'tenant_admin',
+              password: 'Rahman@777',
+            };
+          }
+          return u;
+        });
+      }
+      return INITIAL_USERS;
     } catch {
       return INITIAL_USERS;
     }
@@ -141,13 +158,17 @@ export default function App() {
     }
   });
 
-  // Current Logged-in User (default: Rajesh Kumar usr-103: Default Branch B, Optional Branches A & C, Multi-Group)
+  // Current Logged-in User (default: Rahman usr-102: Tenant Admin with Default Branch 1)
   const [currentUserId, setCurrentUserId] = useState(() => {
     try {
       const saved = localStorage.getItem('cc_saas_current_user_id_v6');
-      return saved || 'usr-103';
+      // Default to Tenant Admin (usr-102: Rahman)
+      if (!saved || saved === 'usr-103') {
+        return 'usr-102';
+      }
+      return saved || 'usr-102';
     } catch {
-      return 'usr-103';
+      return 'usr-102';
     }
   });
 
@@ -324,6 +345,15 @@ export default function App() {
 
   // Real-time Duplicate Alert State
   const [duplicateAlert, setDuplicateAlert] = useState(null);
+
+  // ----------------------------------------------------
+  // Authentication & Login Modal State
+  // ----------------------------------------------------
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('rahman.rjy@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('Rahman@777');
+  const [loginError, setLoginError] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Save to LocalStorage
   useEffect(() => {
@@ -577,6 +607,48 @@ export default function App() {
     setActiveBranchId(defaultBranchId);
     const primary = allBranches.find((b) => b.id === defaultBranchId);
     showToast(`Logged in as ${user.name} (${ROLE_DEFINITIONS[user.role]?.label || user.role}). Default Branch: ${primary?.name || 'Assigned Branch'}.`);
+  };
+
+  const handleLoginWithCredentials = (e) => {
+    if (e) e.preventDefault();
+    setLoginError('');
+    const inputEmail = loginEmail.trim().toLowerCase();
+    const inputPass = loginPassword.trim();
+
+    if (!inputEmail) {
+      setLoginError('Please enter your email address.');
+      return;
+    }
+    if (!inputPass) {
+      setLoginError('Please enter your password.');
+      return;
+    }
+
+    const matchedUser = users.find(
+      (u) => u.email.trim().toLowerCase() === inputEmail
+    );
+
+    if (!matchedUser) {
+      setLoginError(`No account registered with email "${inputEmail}".`);
+      return;
+    }
+
+    if (matchedUser.password !== inputPass) {
+      setLoginError('Incorrect password. Please verify your credentials and try again.');
+      return;
+    }
+
+    // Authenticated successfully!
+    handleSwitchUser(matchedUser);
+    setIsLoginModalOpen(false);
+    setLoginError('');
+    showToast(`✅ Welcome back, ${matchedUser.name}! Signed in as ${ROLE_DEFINITIONS[matchedUser.role]?.label || matchedUser.role}.`);
+  };
+
+  const handleLogout = () => {
+    setIsUserMenuOpen(false);
+    setIsLoginModalOpen(true);
+    showToast('Signed out of session. Please sign in with your credentials.');
   };
 
   // ----------------------------------------------------
@@ -3828,9 +3900,51 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                     );
                   })}
                 </div>
+
+                {/* User Menu Footer Actions */}
+                <div style={{ padding: '10px 14px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      setLoginEmail('rahman.rjy@gmail.com');
+                      setLoginPassword('Rahman@777');
+                      setLoginError('');
+                      setIsLoginModalOpen(true);
+                    }}
+                  >
+                    <Key size={14} />
+                    <span>Sign In with Credentials</span>
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: 6, color: '#dc2626' }}
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={14} />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
+
+          {/* Direct Login / Switch Button */}
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setLoginEmail('rahman.rjy@gmail.com');
+              setLoginPassword('Rahman@777');
+              setLoginError('');
+              setIsLoginModalOpen(true);
+            }}
+            title="Sign in with Email and Password credentials"
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e1', background: '#ffffff', fontWeight: 600, color: '#1e293b' }}
+          >
+            <Key size={14} color="#2563eb" />
+            <span>Login / Switch</span>
+          </button>
 
           {/* Teacher / PRV Mobile App Launcher & PWA Download Button */}
           <div className="mobile-app-launcher-btns" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -6172,7 +6286,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                       if (adminUser) handleSwitchUser(adminUser);
                     }}
                   >
-                    Switch to Tenant Admin (Priya Patel)
+                    Switch to Tenant Admin ({users.find((u) => u.role === 'tenant_admin')?.name || 'Rahman'})
                   </button>
                 </div>
               </div>
@@ -10007,6 +10121,153 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 Save & Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 13: SECURE USER LOGIN & AUTHENTICATION */}
+      {isLoginModalOpen && (
+        <div className="modal-overlay" style={{ zIndex: 110 }}>
+          <div className="modal-dialog" style={{ maxWidth: 460 }}>
+            <div className="modal-header">
+              <div className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Shield size={19} color="#2563eb" />
+                <span>Campus-Connect CRM Login</span>
+              </div>
+              <button
+                className="btn-close"
+                onClick={() => setIsLoginModalOpen(false)}
+                title="Close dialog"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleLoginWithCredentials}>
+              <div className="modal-body" style={{ padding: '20px 24px' }}>
+                <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: 16 }}>
+                  Sign in with registered credentials to access your organization and branch workspace.
+                </p>
+
+                {/* Tenant Admin Quick-Fill Banner */}
+                <div
+                  style={{
+                    background: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: 8,
+                    padding: '12px 14px',
+                    marginBottom: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      🔑 Tenant Admin Credentials
+                    </div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                      rahman.rjy@gmail.com
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 1 }}>
+                      Password: <code style={{ background: '#dbeafe', padding: '2px 6px', borderRadius: 4, fontWeight: 700, color: '#1e40af' }}>Rahman@777</code>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ fontSize: '0.75rem', padding: '6px 11px', whiteSpace: 'nowrap' }}
+                    onClick={() => {
+                      setLoginEmail('rahman.rjy@gmail.com');
+                      setLoginPassword('Rahman@777');
+                      setLoginError('');
+                    }}
+                  >
+                    ⚡ Auto-Fill
+                  </button>
+                </div>
+
+                {loginError && (
+                  <div
+                    style={{
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: 6,
+                      padding: '10px 12px',
+                      color: '#b91c1c',
+                      fontSize: '0.825rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <AlertCircle size={16} />
+                    <span>{loginError}</span>
+                  </div>
+                )}
+
+                <div className="form-group" style={{ marginBottom: 14 }}>
+                  <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <Mail size={14} color="#64748b" />
+                    <span>Email Address</span>
+                  </label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="e.g. rahman.rjy@gmail.com"
+                    required
+                    style={{ width: '100%', padding: '9px 12px', fontSize: '0.9rem', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 18 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                      <Lock size={14} color="#64748b" />
+                      <span>Password</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword(!showLoginPassword)}
+                      style={{ background: 'transparent', border: 'none', color: '#2563eb', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      {showLoginPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    className="form-input"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter password"
+                    required
+                    style={{ width: '100%', padding: '9px 12px', fontSize: '0.9rem', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setIsLoginModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', fontWeight: 600 }}
+                >
+                  <Key size={14} />
+                  <span>Sign In</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
