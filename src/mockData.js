@@ -33,8 +33,8 @@ export const INITIAL_TENANTS = [
 export const ROLE_DEFINITIONS = {
   super_admin: {
     key: "super_admin",
-    label: "Super Admin",
-    description: "Full global system access across all tenants, users, and branches",
+    label: "Platform Admin (Super Admin)",
+    description: "Full global system access across all tenants, users, organizations, and branches",
     badgeClass: "badge-super-admin",
     color: "#7c3aed",
     bg: "#f5f3ff",
@@ -336,8 +336,22 @@ export function isCategoryPermittedForRole(categoryId, roleKey, roleDefinitions 
   return Boolean(roleDef[cat.requiredPermission]);
 }
 
-// 3. User Accounts (Sole initial registered user is Tenant Admin Rahman)
+// 3. User Accounts (Platform Admin & Tenant Admin Rahman)
 export const INITIAL_USERS = [
+  {
+    id: "usr-platform-admin",
+    tenantId: "TNT-001",
+    name: "Platform Administrator",
+    email: "platform.admin@campusconnect.io",
+    role: "super_admin",
+    password: "Platform@777",
+    phone: "+91 98765 00000",
+    assignedBranchIds: [],
+    primaryBranchId: null,
+    assignedGroupIds: [],
+    status: "Active",
+    lastLogin: "2026-11-27 11:30",
+  },
   {
     id: "usr-admin",
     tenantId: "TNT-001",
