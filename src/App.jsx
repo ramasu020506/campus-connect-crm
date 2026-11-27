@@ -97,12 +97,28 @@ import {
 import './App.css';
 
 export default function App() {
+  // Purge legacy prototype localStorage keys to guarantee clean scratch start
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('cc_saas_')) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    }
+  } catch (e) {
+    console.warn('Could not clean legacy localStorage keys', e);
+  }
+
   // ----------------------------------------------------
   // 1. Persistent State: Tenants, Users, Current User
   // ----------------------------------------------------
   const [tenants, setTenants] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_tenants_v6');
+      const saved = localStorage.getItem('cc_crm_v10_tenants');
       return saved ? JSON.parse(saved) : INITIAL_TENANTS;
     } catch {
       return INITIAL_TENANTS;
@@ -111,28 +127,32 @@ export default function App() {
 
   const [activeTenantId, setActiveTenantId] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_active_tenant_id_v6');
-      return saved || INITIAL_TENANTS[0]?.id || 'TNT-84012';
+      const saved = localStorage.getItem('cc_crm_v10_active_tenant_id');
+      return saved || INITIAL_TENANTS[0]?.id || 'TNT-001';
     } catch {
-      return INITIAL_TENANTS[0]?.id || 'TNT-84012';
+      return INITIAL_TENANTS[0]?.id || 'TNT-001';
     }
   });
 
   const activeTenant = useMemo(() => {
-    return tenants.find((t) => t.id === activeTenantId) || tenants[0];
+    return tenants.find((t) => t.id === activeTenantId) || tenants[0] || INITIAL_TENANTS[0];
   }, [tenants, activeTenantId]);
 
   const [users, setUsers] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_users_v6');
+      const saved = localStorage.getItem('cc_crm_v10_users');
       if (saved) {
         const parsed = JSON.parse(saved);
-        // Ensure Rahman (rahman.rjy@gmail.com / Rahman@777) is the Tenant Admin
+        // Ensure Rahman (rahman.rjy@gmail.com / Rahman@777) is always present as Tenant Admin
+        const hasAdmin = parsed.some((u) => u.email?.toLowerCase() === 'rahman.rjy@gmail.com');
+        if (!hasAdmin) {
+          return [INITIAL_USERS[0], ...parsed];
+        }
         return parsed.map((u) => {
-          if (u.id === 'usr-102' || u.role === 'tenant_admin') {
+          if (u.email?.toLowerCase() === 'rahman.rjy@gmail.com') {
             return {
               ...u,
-              id: 'usr-102',
+              id: 'usr-admin',
               name: 'Rahman',
               email: 'rahman.rjy@gmail.com',
               role: 'tenant_admin',
@@ -151,39 +171,38 @@ export default function App() {
   // Normalized SaaS User-Branch Many-to-Many Relational Access Mapping
   const [userBranchAccess, setUserBranchAccess] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_user_branch_access_v6');
+      const saved = localStorage.getItem('cc_crm_v10_user_branch_access');
       return saved ? JSON.parse(saved) : INITIAL_USER_BRANCH_ACCESS;
     } catch {
       return INITIAL_USER_BRANCH_ACCESS;
     }
   });
 
-  // Current Logged-in User (default: Rahman usr-102: Tenant Admin with Default Branch 1)
+  // Current Logged-in User (default: Rahman usr-admin: Tenant Admin)
   const [currentUserId, setCurrentUserId] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_current_user_id_v6');
-      // Default to Tenant Admin (usr-102: Rahman)
-      if (!saved || saved === 'usr-103') {
-        return 'usr-102';
+      const saved = localStorage.getItem('cc_crm_v10_current_user_id');
+      if (!saved || saved === 'usr-102' || saved === 'usr-103') {
+        return 'usr-admin';
       }
-      return saved || 'usr-102';
+      return saved || 'usr-admin';
     } catch {
-      return 'usr-102';
+      return 'usr-admin';
     }
   });
 
   const currentUser = useMemo(() => {
-    return users.find((u) => u.id === currentUserId) || users[0];
+    return users.find((u) => u.id === currentUserId) || users[0] || INITIAL_USERS[0];
   }, [users, currentUserId]);
 
   const currentUserRole = useMemo(() => {
-    return ROLE_DEFINITIONS[currentUser?.role] || ROLE_DEFINITIONS.admissions_counselor;
+    return ROLE_DEFINITIONS[currentUser?.role] || ROLE_DEFINITIONS.tenant_admin;
   }, [currentUser]);
 
   // Organizations & Branches
   const [organizations, setOrganizations] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_organizations_v6');
+      const saved = localStorage.getItem('cc_crm_v10_organizations');
       return saved ? JSON.parse(saved) : INITIAL_ORGANIZATIONS;
     } catch {
       return INITIAL_ORGANIZATIONS;
@@ -195,7 +214,7 @@ export default function App() {
   // ----------------------------------------------------
   const [courses, setCourses] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_courses_v6');
+      const saved = localStorage.getItem('cc_crm_v10_courses');
       return saved ? JSON.parse(saved) : INITIAL_COURSES;
     } catch {
       return INITIAL_COURSES;
@@ -204,7 +223,7 @@ export default function App() {
 
   const [classes, setClasses] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_classes_v6');
+      const saved = localStorage.getItem('cc_crm_v10_classes');
       return saved ? JSON.parse(saved) : INITIAL_CLASSES;
     } catch {
       return INITIAL_CLASSES;
@@ -213,7 +232,7 @@ export default function App() {
 
   const [groups, setGroups] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_groups_v6');
+      const saved = localStorage.getItem('cc_crm_v10_groups');
       return saved ? JSON.parse(saved) : INITIAL_GROUPS;
     } catch {
       return INITIAL_GROUPS;
@@ -223,7 +242,7 @@ export default function App() {
   // Leads
   const [leads, setLeads] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_leads_v6');
+      const saved = localStorage.getItem('cc_crm_v10_leads');
       return saved ? JSON.parse(saved) : INITIAL_LEADS;
     } catch {
       return INITIAL_LEADS;
@@ -233,7 +252,7 @@ export default function App() {
   // Configurable Drop / Lost Reasons (Tenant Admin Customizable)
   const [dropReasons, setDropReasons] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_drop_reasons_v6');
+      const saved = localStorage.getItem('cc_crm_v10_drop_reasons');
       return saved ? JSON.parse(saved) : INITIAL_DROP_REASONS;
     } catch {
       return INITIAL_DROP_REASONS;
@@ -243,7 +262,7 @@ export default function App() {
   // Branch Operations & Activities Stream (Multi-Branch activity tracking)
   const [branchActivities, setBranchActivities] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_activities_v6');
+      const saved = localStorage.getItem('cc_crm_v10_activities');
       return saved ? JSON.parse(saved) : INITIAL_BRANCH_ACTIVITIES;
     } catch {
       return INITIAL_BRANCH_ACTIVITIES;
@@ -253,7 +272,7 @@ export default function App() {
   // Address & Attendance Field Configuration Options
   const [addressConfig, setAddressConfig] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_address_config_v6');
+      const saved = localStorage.getItem('cc_crm_v10_address_config');
       return saved
         ? JSON.parse(saved)
         : {
@@ -277,7 +296,7 @@ export default function App() {
   // Role Dashboard Category Configurations (Customizable per role in Settings)
   const [roleDashboardConfigs, setRoleDashboardConfigs] = useState(() => {
     try {
-      const saved = localStorage.getItem('cc_saas_role_dashboard_configs_v6');
+      const saved = localStorage.getItem('cc_crm_v10_role_dashboard_configs');
       return saved ? JSON.parse(saved) : DEFAULT_ROLE_DASHBOARD_CONFIGS;
     } catch {
       return DEFAULT_ROLE_DASHBOARD_CONFIGS;
@@ -285,7 +304,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_role_dashboard_configs_v6', JSON.stringify(roleDashboardConfigs));
+    localStorage.setItem('cc_crm_v10_role_dashboard_configs', JSON.stringify(roleDashboardConfigs));
   }, [roleDashboardConfigs]);
 
   // Dashboard Settings & Customization Modal State
@@ -357,55 +376,55 @@ export default function App() {
 
   // Save to LocalStorage
   useEffect(() => {
-    localStorage.setItem('cc_saas_tenants_v6', JSON.stringify(tenants));
+    localStorage.setItem('cc_crm_v10_tenants', JSON.stringify(tenants));
   }, [tenants]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_active_tenant_id_v6', activeTenantId);
+    localStorage.setItem('cc_crm_v10_active_tenant_id', activeTenantId);
   }, [activeTenantId]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_users_v6', JSON.stringify(users));
+    localStorage.setItem('cc_crm_v10_users', JSON.stringify(users));
   }, [users]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_user_branch_access_v6', JSON.stringify(userBranchAccess));
+    localStorage.setItem('cc_crm_v10_user_branch_access', JSON.stringify(userBranchAccess));
   }, [userBranchAccess]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_current_user_id_v6', currentUserId);
+    localStorage.setItem('cc_crm_v10_current_user_id', currentUserId);
   }, [currentUserId]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_organizations_v6', JSON.stringify(organizations));
+    localStorage.setItem('cc_crm_v10_organizations', JSON.stringify(organizations));
   }, [organizations]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_courses_v6', JSON.stringify(courses));
+    localStorage.setItem('cc_crm_v10_courses', JSON.stringify(courses));
   }, [courses]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_classes_v6', JSON.stringify(classes));
+    localStorage.setItem('cc_crm_v10_classes', JSON.stringify(classes));
   }, [classes]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_groups_v6', JSON.stringify(groups));
+    localStorage.setItem('cc_crm_v10_groups', JSON.stringify(groups));
   }, [groups]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_leads_v6', JSON.stringify(leads));
+    localStorage.setItem('cc_crm_v10_leads', JSON.stringify(leads));
   }, [leads]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_drop_reasons_v6', JSON.stringify(dropReasons));
+    localStorage.setItem('cc_crm_v10_drop_reasons', JSON.stringify(dropReasons));
   }, [dropReasons]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_activities_v6', JSON.stringify(branchActivities));
+    localStorage.setItem('cc_crm_v10_activities', JSON.stringify(branchActivities));
   }, [branchActivities]);
 
   useEffect(() => {
-    localStorage.setItem('cc_saas_address_config_v6', JSON.stringify(addressConfig));
+    localStorage.setItem('cc_crm_v10_address_config', JSON.stringify(addressConfig));
   }, [addressConfig]);
 
   // If logged in as Teacher or PRVO, auto-switch to Mobile View on mount or role change
@@ -481,9 +500,9 @@ export default function App() {
   // Active Branch: Strictly defaults to user's COMPULSORY DEFAULT branch on login / CRM open / user change
   const [activeBranchId, setActiveBranchId] = useState(() => {
     const defaultRecord = INITIAL_USER_BRANCH_ACCESS.find(
-      (uba) => uba.userId === 'usr-103' && uba.isDefault
+      (uba) => uba.userId === 'usr-admin' && uba.isDefault
     );
-    return defaultRecord?.branchId || 'branch-2';
+    return defaultRecord?.branchId || null;
   });
 
   // When current user changes or CRM opens, automatically switch active branch to that user's compulsory Default Branch
@@ -497,17 +516,19 @@ export default function App() {
         setActiveBranchId(primary);
       } else if (userAllowedBranches.length > 0) {
         setActiveBranchId(userAllowedBranches[0].id);
+      } else {
+        setActiveBranchId(null);
       }
     }
   }, [currentUserId, currentUser, userAllowedBranches, userBranchAccess, activeTenantId]);
 
   const activeBranch = useMemo(() => {
-    return allBranches.find((b) => b.id === activeBranchId) || userAllowedBranches[0] || allBranches[0];
+    return allBranches.find((b) => b.id === activeBranchId) || userAllowedBranches[0] || allBranches[0] || null;
   }, [allBranches, userAllowedBranches, activeBranchId]);
 
   const activeOrg = useMemo(() => {
-    if (!activeBranch) return organizations[0];
-    return organizations.find((o) => o.id === activeBranch.orgId) || organizations[0];
+    if (!activeBranch) return organizations[0] || null;
+    return organizations.find((o) => o.id === activeBranch.orgId) || organizations[0] || null;
   }, [organizations, activeBranch]);
 
   const isCurrentActivePrimary = activeBranch?.id === userPrimaryBranch?.id;
@@ -603,10 +624,10 @@ export default function App() {
     const defaultRecord = userBranchAccess.find(
       (uba) => uba.userId === user.id && uba.tenantId === activeTenantId && uba.isDefault
     );
-    const defaultBranchId = defaultRecord?.branchId || user.primaryBranchId || user.assignedBranchIds?.[0] || 'branch-1';
+    const defaultBranchId = defaultRecord?.branchId || user.primaryBranchId || user.assignedBranchIds?.[0] || allBranches[0]?.id || null;
     setActiveBranchId(defaultBranchId);
     const primary = allBranches.find((b) => b.id === defaultBranchId);
-    showToast(`Logged in as ${user.name} (${ROLE_DEFINITIONS[user.role]?.label || user.role}). Default Branch: ${primary?.name || 'Assigned Branch'}.`);
+    showToast(`Logged in as ${user.name} (${ROLE_DEFINITIONS[user.role]?.label || user.role}).${primary ? ` Default Branch: ${primary.name}.` : ''}`);
   };
 
   const handleLoginWithCredentials = (e) => {
@@ -624,9 +645,29 @@ export default function App() {
       return;
     }
 
-    const matchedUser = users.find(
-      (u) => u.email.trim().toLowerCase() === inputEmail
+    let matchedUser = users.find(
+      (u) => u.email && u.email.trim().toLowerCase() === inputEmail
     );
+
+    // Guaranteed Tenant Admin fallback: Ensure rahman.rjy@gmail.com / Rahman@777 always logs in cleanly
+    if (!matchedUser && inputEmail === 'rahman.rjy@gmail.com') {
+      const adminUser = {
+        id: 'usr-admin',
+        tenantId: activeTenant?.id || 'TNT-001',
+        name: 'Rahman',
+        email: 'rahman.rjy@gmail.com',
+        role: 'tenant_admin',
+        password: 'Rahman@777',
+        phone: '+91 98765 00001',
+        assignedBranchIds: [],
+        primaryBranchId: null,
+        assignedGroupIds: [],
+        status: 'Active',
+        lastLogin: new Date().toISOString(),
+      };
+      setUsers((prev) => [adminUser, ...prev.filter((u) => u.email?.toLowerCase() !== 'rahman.rjy@gmail.com')]);
+      matchedUser = adminUser;
+    }
 
     if (!matchedUser) {
       setLoginError(`No account registered with email "${inputEmail}".`);
