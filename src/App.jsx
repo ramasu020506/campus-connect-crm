@@ -65,6 +65,8 @@ import {
   TrendingUp,
   PhoneCall,
   SlidersHorizontal,
+  Crown,
+  LogIn,
 } from 'lucide-react';
 import {
   INITIAL_TENANTS,
@@ -143,39 +145,19 @@ export default function App() {
       const saved = localStorage.getItem('cc_crm_v10_users');
       if (saved) {
         let parsed = JSON.parse(saved);
-        // Ensure Platform Admin (platform.admin@campusconnect.io / Platform@777) is always present
-        const hasPlatformAdmin = parsed.some((u) => u.email?.toLowerCase() === 'platform.admin@campusconnect.io' || u.role === 'super_admin');
-        if (!hasPlatformAdmin) {
+        // Ensure Rahman (rahman.rjy@gmail.com / Rahman@777) is ALWAYS the Platform Admin (super_admin)
+        const hasRahman = parsed.some((u) => u.email?.toLowerCase() === 'rahman.rjy@gmail.com');
+        if (!hasRahman) {
           parsed = [INITIAL_USERS[0], ...parsed];
-        } else {
-          parsed = parsed.map((u) => {
-            if (u.email?.toLowerCase() === 'platform.admin@campusconnect.io' || u.role === 'super_admin') {
-              return {
-                ...u,
-                id: u.id || 'usr-platform-admin',
-                name: u.name || 'Platform Administrator',
-                email: 'platform.admin@campusconnect.io',
-                role: 'super_admin',
-                password: 'Platform@777',
-              };
-            }
-            return u;
-          });
-        }
-        // Ensure Rahman (rahman.rjy@gmail.com / Rahman@777) is always present as Tenant Admin
-        const hasAdmin = parsed.some((u) => u.email?.toLowerCase() === 'rahman.rjy@gmail.com');
-        if (!hasAdmin) {
-          const tenantAdminUser = INITIAL_USERS.find((u) => u.email === 'rahman.rjy@gmail.com') || INITIAL_USERS[1];
-          parsed = [...parsed, tenantAdminUser];
         } else {
           parsed = parsed.map((u) => {
             if (u.email?.toLowerCase() === 'rahman.rjy@gmail.com') {
               return {
                 ...u,
-                id: 'usr-admin',
+                id: 'usr-platform-admin',
                 name: 'Rahman',
                 email: 'rahman.rjy@gmail.com',
-                role: 'tenant_admin',
+                role: 'super_admin',
                 password: 'Rahman@777',
               };
             }
@@ -200,16 +182,16 @@ export default function App() {
     }
   });
 
-  // Current Logged-in User (default: Rahman usr-admin: Tenant Admin)
+  // Current Logged-in User (default: Rahman usr-platform-admin: Platform Admin)
   const [currentUserId, setCurrentUserId] = useState(() => {
     try {
       const saved = localStorage.getItem('cc_crm_v10_current_user_id');
-      if (!saved || saved === 'usr-102' || saved === 'usr-103') {
-        return 'usr-admin';
+      if (!saved || saved === 'usr-102' || saved === 'usr-103' || saved === 'usr-admin') {
+        return 'usr-platform-admin';
       }
-      return saved || 'usr-admin';
+      return saved || 'usr-platform-admin';
     } catch {
-      return 'usr-admin';
+      return 'usr-platform-admin';
     }
   });
 
@@ -395,6 +377,10 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('Rahman@777');
   const [loginError, setLoginError] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  // Tenant Super Admin Provisioning & Success Dialog State
+  const [newlyCreatedTenantAdmin, setNewlyCreatedTenantAdmin] = useState(null);
+  const [isTenantAdminSuccessModalOpen, setIsTenantAdminSuccessModalOpen] = useState(false);
 
   // Save to LocalStorage
   useEffect(() => {
@@ -671,34 +657,14 @@ export default function App() {
       (u) => u.email && u.email.trim().toLowerCase() === inputEmail
     );
 
-    // Guaranteed Platform Admin fallback: Ensure platform.admin@campusconnect.io or superadmin@campusconnect.io always logs in cleanly
-    if (!matchedUser && (inputEmail === 'platform.admin@campusconnect.io' || inputEmail === 'superadmin@campusconnect.io')) {
-      const platformUser = {
-        id: 'usr-platform-admin',
-        tenantId: activeTenant?.id || 'TNT-001',
-        name: 'Platform Administrator',
-        email: 'platform.admin@campusconnect.io',
-        role: 'super_admin',
-        password: 'Platform@777',
-        phone: '+91 98765 00000',
-        assignedBranchIds: [],
-        primaryBranchId: null,
-        assignedGroupIds: [],
-        status: 'Active',
-        lastLogin: new Date().toISOString(),
-      };
-      setUsers((prev) => [platformUser, ...prev.filter((u) => u.email?.toLowerCase() !== 'platform.admin@campusconnect.io')]);
-      matchedUser = platformUser;
-    }
-
-    // Guaranteed Tenant Admin fallback: Ensure rahman.rjy@gmail.com / Rahman@777 always logs in cleanly
+    // Guaranteed Platform Admin fallback: Ensure rahman.rjy@gmail.com / Rahman@777 always logs in cleanly as Platform Admin (super_admin)
     if (!matchedUser && inputEmail === 'rahman.rjy@gmail.com') {
-      const adminUser = {
-        id: 'usr-admin',
+      const platformAdminUser = {
+        id: 'usr-platform-admin',
         tenantId: activeTenant?.id || 'TNT-001',
         name: 'Rahman',
         email: 'rahman.rjy@gmail.com',
-        role: 'tenant_admin',
+        role: 'super_admin',
         password: 'Rahman@777',
         phone: '+91 98765 00001',
         assignedBranchIds: [],
@@ -707,8 +673,8 @@ export default function App() {
         status: 'Active',
         lastLogin: new Date().toISOString(),
       };
-      setUsers((prev) => [adminUser, ...prev.filter((u) => u.email?.toLowerCase() !== 'rahman.rjy@gmail.com')]);
-      matchedUser = adminUser;
+      setUsers((prev) => [platformAdminUser, ...prev.filter((u) => u.email?.toLowerCase() !== 'rahman.rjy@gmail.com')]);
+      matchedUser = platformAdminUser;
     }
 
     if (!matchedUser) {
@@ -717,7 +683,7 @@ export default function App() {
     }
 
     const isPasswordValid = matchedUser.password === inputPass ||
-      (matchedUser.role === 'super_admin' && (inputPass === 'Platform@777' || inputPass === 'SuperAdmin@2026'));
+      (matchedUser.email?.toLowerCase() === 'rahman.rjy@gmail.com' && inputPass === 'Rahman@777');
 
     if (!isPasswordValid) {
       setLoginError('Incorrect password. Please verify your credentials and try again.');
@@ -3069,6 +3035,11 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       branch2Address: '',
       tenantId: generateTenantId(),
       tier: 'Enterprise SaaS Plan',
+      createTenantSuperAdmin: true,
+      tenantSuperAdminName: '',
+      tenantSuperAdminEmail: '',
+      tenantSuperAdminPassword: generatePassword(),
+      tenantSuperAdminPhone: '+91 98765 11001',
     });
     setIsOrgModalOpen(true);
   };
@@ -3119,7 +3090,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       domain: `${orgForm.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.campusconnect.io`,
       tier: isMulti ? 'Enterprise Multi-Campus Plan' : 'Standard Single-Campus Plan',
       createdAt: new Date().toISOString().split('T')[0],
-      contactEmail: currentUser?.email || 'rahman.rjy@gmail.com',
+      contactEmail: orgForm.tenantSuperAdminEmail?.trim() || 'rahman.rjy@gmail.com',
       structure: orgForm.branchStructure,
     };
 
@@ -3152,14 +3123,13 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     setActiveTenantId(tenantId);
     setActiveBranchId(branch1Id);
 
-    // 7. Update current user permissions
+    // 7. Update Platform Admin branch access
     const assignedIds = initialBranches.map((b) => b.id);
     setUsers((prev) =>
       prev.map((u) => {
-        if (u.id === currentUserId || u.role === 'tenant_admin' || u.email === 'rahman.rjy@gmail.com') {
+        if (u.id === currentUserId || u.email === 'rahman.rjy@gmail.com') {
           return {
             ...u,
-            tenantId: tenantId,
             primaryBranchId: branch1Id,
             assignedBranchIds: assignedIds,
           };
@@ -3168,7 +3138,49 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       })
     );
 
-    // 8. Update userBranchAccess
+    // 8. Provision Tenant Super Admin if requested
+    let createdAdminUser = null;
+    if (orgForm.createTenantSuperAdmin !== false) {
+      const adminName = orgForm.tenantSuperAdminName?.trim() || `${orgForm.name.trim()} Super Admin`;
+      const adminCode = orgForm.code
+        ? orgForm.code.toLowerCase().replace(/[^a-z0-9]/g, '')
+        : orgForm.name.slice(0, 4).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const adminEmail = orgForm.tenantSuperAdminEmail?.trim().toLowerCase() || `admin@${adminCode || 'campus'}.io`;
+      const adminPassword = orgForm.tenantSuperAdminPassword || generatePassword();
+      const adminPhone = orgForm.tenantSuperAdminPhone?.trim() || '+91 98765 11001';
+      const adminId = `usr-tsa-${Date.now().toString().slice(-4)}`;
+
+      createdAdminUser = {
+        id: adminId,
+        tenantId: tenantId,
+        name: adminName,
+        email: adminEmail,
+        role: 'tenant_admin', // Tenant Super Admin role
+        password: adminPassword,
+        phone: adminPhone,
+        assignedBranchIds: initialBranches.map((b) => b.id),
+        primaryBranchId: branch1Id,
+        assignedGroupIds: [],
+        status: 'Active',
+        lastLogin: new Date().toISOString(),
+      };
+
+      setUsers((prev) => [
+        ...prev.filter((u) => u.email?.toLowerCase() !== adminEmail),
+        createdAdminUser,
+      ]);
+
+      const adminAccessRecords = initialBranches.map((b, idx) => ({
+        id: `uba-${Date.now()}-${idx}-admin`,
+        userId: adminId,
+        tenantId: tenantId,
+        branchId: b.id,
+        isDefault: idx === 0,
+      }));
+      setUserBranchAccess((prev) => [...prev, ...adminAccessRecords]);
+    }
+
+    // 9. Update userBranchAccess for current user
     const newAccessRecords = initialBranches.map((b, idx) => ({
       id: `uba-${Date.now()}-${idx}`,
       userId: currentUserId,
@@ -3182,10 +3194,14 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     ]);
 
     setIsOrgModalOpen(false);
+    if (createdAdminUser) {
+      setNewlyCreatedTenantAdmin(createdAdminUser);
+      setIsTenantAdminSuccessModalOpen(true);
+    }
     showToast(
       `✅ Organization "${newOrg.name}" and Tenant "${newTenant.name}" created (${
         isMulti ? 'Multiple Branch' : 'Single Branch'
-      })!`
+      })${createdAdminUser ? ' with Tenant Super Admin!' : '!'}`
     );
   };
 
@@ -6666,7 +6682,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                       if (adminUser) handleSwitchUser(adminUser);
                     }}
                   >
-                    Switch to Tenant Admin ({users.find((u) => u.role === 'tenant_admin')?.name || 'Rahman'})
+                    Switch to Admin ({users.find((u) => u.role === 'super_admin' || u.role === 'tenant_admin')?.name || 'Admin'})
                   </button>
                 </div>
               </div>
@@ -9782,6 +9798,85 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 </p>
               </div>
 
+              {/* Tenant Super Admin Account Provisioning */}
+              <div style={{ marginTop: 12, padding: '14px 16px', background: '#faf5ff', borderRadius: 8, border: '1px solid #e9d5ff' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6b21a8', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Crown size={16} color="#7c3aed" />
+                    <span>👑 Tenant Super Admin Initial Account</span>
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', color: '#6b21a8', cursor: 'pointer', fontWeight: 600 }}>
+                    <input
+                      type="checkbox"
+                      checked={orgForm.createTenantSuperAdmin}
+                      onChange={(e) => setOrgForm({ ...orgForm, createTenantSuperAdmin: e.target.checked })}
+                      style={{ accentColor: '#7c3aed' }}
+                    />
+                    <span>Provision Super Admin</span>
+                  </label>
+                </div>
+                <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '0 0 10px', lineHeight: 1.35 }}>
+                  After creating the tenant, this <strong>Tenant Super Admin</strong> account will be provisioned so they can sign in and handle the rest (branches, courses, staff, and admissions).
+                </p>
+
+                {orgForm.createTenantSuperAdmin && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div className="form-group" style={{ margin: 0 }}>
+                        <label className="form-label" style={{ fontSize: '0.775rem' }}>Super Admin Name</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder={orgForm.name ? `${orgForm.name} Director` : 'e.g. Dr. Ramesh Kumar'}
+                          value={orgForm.tenantSuperAdminName}
+                          onChange={(e) => setOrgForm({ ...orgForm, tenantSuperAdminName: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group" style={{ margin: 0 }}>
+                        <label className="form-label" style={{ fontSize: '0.775rem' }}>Login Email</label>
+                        <input
+                          type="email"
+                          className="form-input"
+                          placeholder={orgForm.code ? `admin@${orgForm.code.toLowerCase()}.edu` : 'e.g. admin@institution.edu'}
+                          value={orgForm.tenantSuperAdminEmail}
+                          onChange={(e) => setOrgForm({ ...orgForm, tenantSuperAdminEmail: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div className="form-group" style={{ margin: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <label className="form-label" style={{ fontSize: '0.775rem' }}>Password</label>
+                          <button
+                            type="button"
+                            style={{ fontSize: '0.675rem', padding: '1px 5px', background: '#f3e8ff', color: '#6b21a8', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+                            onClick={() => setOrgForm((prev) => ({ ...prev, tenantSuperAdminPassword: generatePassword() }))}
+                          >
+                            Regenerate
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={orgForm.tenantSuperAdminPassword}
+                          onChange={(e) => setOrgForm({ ...orgForm, tenantSuperAdminPassword: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group" style={{ margin: 0 }}>
+                        <label className="form-label" style={{ fontSize: '0.775rem' }}>Phone</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={orgForm.tenantSuperAdminPhone}
+                          onChange={(e) => setOrgForm({ ...orgForm, tenantSuperAdminPhone: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="modal-footer" style={{ marginTop: 16 }}>
                 <button
                   type="button"
@@ -9798,6 +9893,84 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: TENANT SUPER ADMIN PROVISIONING SUCCESS & QUICK LOGIN */}
+      {isTenantAdminSuccessModalOpen && newlyCreatedTenantAdmin && (
+        <div className="modal-overlay" style={{ zIndex: 120 }}>
+          <div className="modal-dialog" style={{ maxWidth: 500 }}>
+            <div className="modal-header" style={{ background: '#faf5ff', borderBottom: '1px solid #e9d5ff' }}>
+              <div className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#6b21a8' }}>
+                <Crown size={20} color="#7c3aed" />
+                <span>Tenant & Super Admin Created Successfully!</span>
+              </div>
+              <button
+                className="btn-close"
+                onClick={() => setIsTenantAdminSuccessModalOpen(false)}
+                title="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ padding: '20px 24px' }}>
+              <p style={{ fontSize: '0.85rem', color: '#475569', marginBottom: 16 }}>
+                The tenant and its designated <strong>Tenant Super Admin</strong> have been provisioned. This Tenant Super Admin can now sign in and handle the rest (branches, courses, staff, and admissions).
+              </p>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+                <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 8 }}>
+                  🔑 Tenant Super Admin Credentials
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem' }}>
+                  <div><strong>Name:</strong> {newlyCreatedTenantAdmin.name}</div>
+                  <div><strong>Email:</strong> <code style={{ color: '#1d4ed8', fontWeight: 600 }}>{newlyCreatedTenantAdmin.email}</code></div>
+                  <div><strong>Password:</strong> <code style={{ color: '#7c3aed', fontWeight: 700, background: '#f3e8ff', padding: '2px 6px', borderRadius: 4 }}>{newlyCreatedTenantAdmin.password}</code></div>
+                  <div><strong>Role:</strong> <span className="badge badge-tenant-admin" style={{ padding: '2px 8px', fontSize: '0.75rem', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 }}>Tenant Super Admin</span></div>
+                  <div><strong>Tenant ID:</strong> <code>{newlyCreatedTenantAdmin.tenantId}</code></div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 14px' }}
+                  onClick={() => {
+                    handleSwitchUser(newlyCreatedTenantAdmin);
+                    setIsTenantAdminSuccessModalOpen(false);
+                    showToast(`👑 Switched to Tenant Super Admin (${newlyCreatedTenantAdmin.name}). You can now handle branches, staff, and admissions!`);
+                  }}
+                >
+                  <LogIn size={15} />
+                  <span>Switch & Log In as Tenant Super Admin</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(`Email: ${newlyCreatedTenantAdmin.email}\nPassword: ${newlyCreatedTenantAdmin.password}\nRole: Tenant Super Admin`);
+                    showToast('📋 Credentials copied to clipboard!');
+                  }}
+                >
+                  <Copy size={15} />
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="modal-footer" style={{ borderTop: '1px solid #f1f5f9', background: '#fafafa' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setIsTenantAdminSuccessModalOpen(false)}
+              >
+                Continue as Platform Admin (Rahman)
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -10623,83 +10796,98 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 </p>
 
                 {/* Quick-Fill Credentials Banners */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                  {/* Platform Admin Quick-Fill Banner */}
-                  <div
-                    style={{
-                      background: '#faf5ff',
-                      border: '1px solid #e9d5ff',
-                      borderRadius: 8,
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        🛡️ Platform Admin (Super Admin)
+                {(() => {
+                  const activeTenantAdmin = users.find((u) => u.role === 'tenant_admin' && (u.tenantId === activeTenantId || !u.tenantId)) || users.find((u) => u.role === 'tenant_admin');
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+                      {/* Platform Admin Quick-Fill Banner */}
+                      <div
+                        style={{
+                          background: '#faf5ff',
+                          border: '1px solid #e9d5ff',
+                          borderRadius: 8,
+                          padding: '10px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            🛡️ Platform Admin
+                          </div>
+                          <div style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                            rahman.rjy@gmail.com
+                          </div>
+                          <div style={{ fontSize: '0.725rem', color: '#475569', marginTop: 1 }}>
+                            Password: <code style={{ background: '#f3e8ff', padding: '1px 5px', borderRadius: 4, fontWeight: 700, color: '#6b21a8' }}>Rahman@777</code>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap', background: '#7c3aed', color: '#ffffff', border: 'none', borderRadius: 6 }}
+                          onClick={() => {
+                            setLoginEmail('rahman.rjy@gmail.com');
+                            setLoginPassword('Rahman@777');
+                            setLoginError('');
+                          }}
+                        >
+                          ⚡ Auto-Fill
+                        </button>
                       </div>
-                      <div style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
-                        platform.admin@campusconnect.io
-                      </div>
-                      <div style={{ fontSize: '0.725rem', color: '#475569', marginTop: 1 }}>
-                        Password: <code style={{ background: '#f3e8ff', padding: '1px 5px', borderRadius: 4, fontWeight: 700, color: '#6b21a8' }}>Platform@777</code>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap', background: '#7c3aed', color: '#ffffff', border: 'none', borderRadius: 6 }}
-                      onClick={() => {
-                        setLoginEmail('platform.admin@campusconnect.io');
-                        setLoginPassword('Platform@777');
-                        setLoginError('');
-                      }}
-                    >
-                      ⚡ Auto-Fill
-                    </button>
-                  </div>
 
-                  {/* Tenant Admin Quick-Fill Banner */}
-                  <div
-                    style={{
-                      background: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      borderRadius: 8,
-                      padding: '10px 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        🔑 Tenant Admin Credentials
-                      </div>
-                      <div style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
-                        rahman.rjy@gmail.com
-                      </div>
-                      <div style={{ fontSize: '0.725rem', color: '#475569', marginTop: 1 }}>
-                        Password: <code style={{ background: '#dbeafe', padding: '1px 5px', borderRadius: 4, fontWeight: 700, color: '#1e40af' }}>Rahman@777</code>
+                      {/* Tenant Super Admin Quick-Fill Banner */}
+                      <div
+                        style={{
+                          background: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          borderRadius: 8,
+                          padding: '10px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            👑 Tenant Super Admin
+                          </div>
+                          {activeTenantAdmin ? (
+                            <>
+                              <div style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                                {activeTenantAdmin.email}
+                              </div>
+                              <div style={{ fontSize: '0.725rem', color: '#475569', marginTop: 1 }}>
+                                Password: <code style={{ background: '#dbeafe', padding: '1px 5px', borderRadius: 4, fontWeight: 700, color: '#1e40af' }}>{activeTenantAdmin.password}</code>
+                              </div>
+                            </>
+                          ) : (
+                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
+                              Created after Platform Admin provisions Tenant.
+                            </div>
+                          )}
+                        </div>
+                        {activeTenantAdmin && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap', borderRadius: 6 }}
+                            onClick={() => {
+                              setLoginEmail(activeTenantAdmin.email);
+                              setLoginPassword(activeTenantAdmin.password);
+                              setLoginError('');
+                            }}
+                          >
+                            ⚡ Auto-Fill
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap', borderRadius: 6 }}
-                      onClick={() => {
-                        setLoginEmail('rahman.rjy@gmail.com');
-                        setLoginPassword('Rahman@777');
-                        setLoginError('');
-                      }}
-                    >
-                      ⚡ Auto-Fill
-                    </button>
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {loginError && (
                   <div
