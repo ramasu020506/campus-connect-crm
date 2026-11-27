@@ -2777,15 +2777,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
   });
 
   const handleOpenAddTenant = () => {
-    setTenantForm({
-      id: generateTenantId(),
-      name: '',
-      code: '',
-      domain: '',
-      tier: 'Enterprise Multi-Org Plan',
-      contactEmail: '',
-    });
-    setIsTenantModalOpen(true);
+    handleOpenAddOrg();
   };
 
   const handleRegenerateTenantId = () => {
@@ -2989,7 +2981,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
   };
 
   // ----------------------------------------------------
-  // 10. Organizations Management
+  // 10. Organizations Management & Branch Architecture
   // ----------------------------------------------------
   const [isOrgModalOpen, setIsOrgModalOpen] = useState(false);
   const [isBranchModalOpen, setIsBranchModalOpen] = useState(false);
@@ -2999,55 +2991,177 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     name: '',
     code: '',
     type: 'Higher Education / University',
+    branchStructure: 'single', // 'single' | 'multiple'
     branchName: 'Main Campus',
     branchCity: 'Bangalore',
-    branchAddress: 'Tech Boulevard',
+    branchAddress: 'Main Campus Road',
+    branch2Name: '',
+    branch2City: 'Bangalore',
+    branch2Address: '',
+    tenantId: generateTenantId(),
+    tier: 'Enterprise SaaS Plan',
   });
 
   const [branchForm, setBranchForm] = useState({
     name: '',
     code: '',
-    city: '',
+    city: 'Bangalore',
     address: '',
     isDefault: false,
   });
 
+  const handleOpenAddOrg = () => {
+    setOrgForm({
+      name: '',
+      code: '',
+      type: 'Higher Education / University',
+      branchStructure: 'single',
+      branchName: 'Main Campus',
+      branchCity: 'Bangalore',
+      branchAddress: '',
+      branch2Name: '',
+      branch2City: 'Bangalore',
+      branch2Address: '',
+      tenantId: generateTenantId(),
+      tier: 'Enterprise SaaS Plan',
+    });
+    setIsOrgModalOpen(true);
+  };
+
   const handleCreateOrg = (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!orgForm.name?.trim()) {
-      showToast('⚠️ Organization name is required.');
+      showToast('⚠️ Organization Name is required.');
       return;
     }
 
     const orgId = `org-${Date.now().toString().slice(-4)}`;
-    const branchId = generateBranchId();
+    const tenantId = orgForm.tenantId || generateTenantId();
+    const branch1Id = `branch-${Date.now().toString().slice(-4)}-1`;
+    const isMulti = orgForm.branchStructure === 'multiple';
+    const branch2Id = isMulti && orgForm.branch2Name?.trim()
+      ? `branch-${Date.now().toString().slice(-4)}-2`
+      : null;
 
-    const newOrg = {
-      id: orgId,
-      tenantId: activeTenantId,
-      name: orgForm.name,
-      code: orgForm.code || orgForm.name.slice(0, 4).toUpperCase(),
-      type: orgForm.type,
-      defaultBranchId: branchId,
-      branches: [
-        {
-          id: branchId,
-          name: orgForm.branchName || 'Main Campus',
-          code: `${orgForm.code || 'BR'}-01`,
-          isDefault: true,
-          city: orgForm.branchCity || 'Bangalore',
-          address: orgForm.branchAddress || 'Main Road',
-        },
-      ],
+    // 1. Prepare Initial Branches
+    const initialBranches = [
+      {
+        id: branch1Id,
+        name: orgForm.branchName?.trim() || 'Main Campus',
+        code: `${orgForm.code ? orgForm.code.toUpperCase() : 'BR'}-01`,
+        isDefault: true,
+        city: orgForm.branchCity?.trim() || 'Bangalore',
+        address: orgForm.branchAddress?.trim() || 'Main Campus Road',
+      },
+    ];
+
+    if (branch2Id) {
+      initialBranches.push({
+        id: branch2Id,
+        name: orgForm.branch2Name.trim(),
+        code: `${orgForm.code ? orgForm.code.toUpperCase() : 'BR'}-02`,
+        isDefault: false,
+        city: orgForm.branch2City?.trim() || orgForm.branchCity?.trim() || 'Bangalore',
+        address: orgForm.branch2Address?.trim() || 'City Campus Road',
+      });
+    }
+
+    // 2. Create the Tenant
+    const newTenant = {
+      id: tenantId,
+      name: orgForm.name.trim(),
+      code: orgForm.code ? orgForm.code.toUpperCase() : orgForm.name.slice(0, 4).toUpperCase(),
+      domain: `${orgForm.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.campusconnect.io`,
+      tier: isMulti ? 'Enterprise Multi-Campus Plan' : 'Standard Single-Campus Plan',
+      createdAt: new Date().toISOString().split('T')[0],
+      contactEmail: currentUser?.email || 'rahman.rjy@gmail.com',
+      structure: orgForm.branchStructure,
     };
 
-    setOrganizations([...organizations, newOrg]);
-    showToast(`Organization "${newOrg.name}" created.`);
+    // 3. Create the Organization
+    const newOrg = {
+      id: orgId,
+      tenantId: tenantId,
+      name: orgForm.name.trim(),
+      code: orgForm.code ? orgForm.code.toUpperCase() : orgForm.name.slice(0, 4).toUpperCase(),
+      type: orgForm.type,
+      structure: orgForm.branchStructure,
+      isMultiBranch: isMulti,
+      defaultBranchId: branch1Id,
+      branches: initialBranches,
+    };
+
+    // 4. Update Tenants list
+    setTenants((prev) => {
+      const hasOtherTenants = prev.some((t) => t.id !== 'TNT-001');
+      if (!hasOtherTenants && prev.length <= 1 && organizations.length === 0) {
+        return [newTenant];
+      }
+      return [...prev.filter((t) => t.id !== tenantId), newTenant];
+    });
+
+    // 5. Update Organizations list
+    setOrganizations((prev) => [...prev, newOrg]);
+
+    // 6. Automatically set active tenant and branch context
+    setActiveTenantId(tenantId);
+    setActiveBranchId(branch1Id);
+
+    // 7. Update current user permissions
+    const assignedIds = initialBranches.map((b) => b.id);
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.id === currentUserId || u.role === 'tenant_admin' || u.email === 'rahman.rjy@gmail.com') {
+          return {
+            ...u,
+            tenantId: tenantId,
+            primaryBranchId: branch1Id,
+            assignedBranchIds: assignedIds,
+          };
+        }
+        return u;
+      })
+    );
+
+    // 8. Update userBranchAccess
+    const newAccessRecords = initialBranches.map((b, idx) => ({
+      id: `uba-${Date.now()}-${idx}`,
+      userId: currentUserId,
+      tenantId: tenantId,
+      branchId: b.id,
+      isDefault: idx === 0,
+    }));
+    setUserBranchAccess((prev) => [
+      ...prev.filter((uba) => uba.tenantId !== tenantId),
+      ...newAccessRecords,
+    ]);
+
     setIsOrgModalOpen(false);
+    showToast(
+      `✅ Organization "${newOrg.name}" and Tenant "${newTenant.name}" created (${
+        isMulti ? 'Multiple Branch' : 'Single Branch'
+      })!`
+    );
+  };
+
+  const handleDeleteOrg = (orgId, orgName) => {
+    if (!window.confirm(`Are you sure you want to remove organization "${orgName}"? All associated branches will be removed.`)) {
+      return;
+    }
+    const targetOrg = organizations.find((o) => o.id === orgId);
+    const updatedOrgs = organizations.filter((o) => o.id !== orgId);
+    setOrganizations(updatedOrgs);
+
+    const removedBranchIds = targetOrg?.branches?.map((b) => b.id) || [];
+    if (removedBranchIds.includes(activeBranchId)) {
+      const remainingBranches = updatedOrgs.flatMap((o) => o.branches || []);
+      setActiveBranchId(remainingBranches[0]?.id || null);
+    }
+    showToast(`🗑️ Organization "${orgName}" has been removed.`);
   };
 
   const handleAddBranch = (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!branchForm.name?.trim() || !selectedOrgForBranch) {
       showToast('⚠️ Branch name is required.');
       return;
@@ -3056,26 +3170,86 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     const newBranchId = generateBranchId();
     const newBranch = {
       id: newBranchId,
-      name: branchForm.name,
-      code: branchForm.code || `BR-${Math.floor(100 + Math.random() * 900)}`,
-      isDefault: false,
-      city: branchForm.city || 'Bangalore',
-      address: branchForm.address || 'Campus Road',
+      name: branchForm.name.trim(),
+      code: branchForm.code?.trim() || `BR-${Math.floor(100 + Math.random() * 900)}`,
+      isDefault: Boolean(branchForm.isDefault),
+      city: branchForm.city?.trim() || 'Bangalore',
+      address: branchForm.address?.trim() || 'Campus Road',
     };
+
+    const wasSingleBranch = (selectedOrgForBranch.branches || []).length <= 1;
 
     const updatedOrgs = organizations.map((org) => {
       if (org.id === selectedOrgForBranch.id) {
         return {
           ...org,
-          branches: [...org.branches, newBranch],
+          branches: [...(org.branches || []), newBranch],
+          defaultBranchId: branchForm.isDefault ? newBranchId : org.defaultBranchId,
+          isMultiBranch: true,
+          structure: 'multiple',
         };
       }
       return org;
     });
 
     setOrganizations(updatedOrgs);
-    showToast(`New branch "${newBranch.name}" added.`);
+
+    // Automatically grant Tenant Admin access to this newly expanded branch
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.id === currentUserId || u.role === 'tenant_admin' || u.email === 'rahman.rjy@gmail.com') {
+          return {
+            ...u,
+            assignedBranchIds: [...(u.assignedBranchIds || []), newBranchId],
+          };
+        }
+        return u;
+      })
+    );
+
+    setUserBranchAccess((prev) => [
+      ...prev,
+      {
+        id: `uba-${Date.now()}`,
+        userId: currentUserId,
+        tenantId: selectedOrgForBranch.tenantId,
+        branchId: newBranchId,
+        isDefault: Boolean(branchForm.isDefault),
+      },
+    ]);
+
     setIsBranchModalOpen(false);
+    showToast(
+      wasSingleBranch
+        ? `🚀 Campus Expansion Complete! Added "${newBranch.name}". ${selectedOrgForBranch.name} is now a Multi-Branch network.`
+        : `✅ New branch "${newBranch.name}" added to ${selectedOrgForBranch.name}.`
+    );
+  };
+
+  const handleDeleteBranch = (orgId, branchId, branchName) => {
+    if (!window.confirm(`Are you sure you want to remove the branch "${branchName}"?`)) {
+      return;
+    }
+    const updatedOrgs = organizations.map((org) => {
+      if (org.id === orgId) {
+        const remainingBranches = (org.branches || []).filter((b) => b.id !== branchId);
+        return {
+          ...org,
+          branches: remainingBranches,
+          defaultBranchId: org.defaultBranchId === branchId ? remainingBranches[0]?.id : org.defaultBranchId,
+          isMultiBranch: remainingBranches.length > 1,
+          structure: remainingBranches.length > 1 ? 'multiple' : 'single',
+        };
+      }
+      return org;
+    });
+    setOrganizations(updatedOrgs);
+
+    if (activeBranchId === branchId) {
+      const allRem = updatedOrgs.flatMap((o) => o.branches || []);
+      setActiveBranchId(allRem[0]?.id || null);
+    }
+    showToast(`🗑️ Branch "${branchName}" removed.`);
   };
 
   // ----------------------------------------------------
@@ -3711,10 +3885,10 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
             {canManageTenants && (
               <button
                 className="btn-add-tenant-pill"
-                onClick={handleOpenAddTenant}
-                title="Add a new tenant (Tenant ID will be auto-generated)"
+                onClick={handleOpenAddOrg}
+                title="Create a new Organization and Institutional Tenant"
               >
-                <Plus size={12} /> Add Tenant (Auto-ID)
+                <Plus size={12} /> Add Organization / Tenant
               </button>
             )}
           </div>
@@ -6208,101 +6382,221 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   Organizations & Campuses ({activeTenant.name})
                 </h2>
                 <p style={{ fontSize: '0.825rem', color: '#64748b' }}>
-                  Manage multi-campus structures. Each organization has a designated default branch.
+                  Manage Single Campus and Multi-Branch educational structures. Each organization has its own branch network and provisioned tenant.
                 </p>
               </div>
 
               {canManageUsers && (
-                <button className="btn btn-primary" onClick={() => setIsOrgModalOpen(true)}>
+                <button className="btn btn-primary" onClick={handleOpenAddOrg}>
                   <Plus size={16} /> Add New Organization
                 </button>
               )}
             </div>
 
-            <div className="orgs-list">
-              {organizations.map((org) => (
-                <div key={org.id} className="org-card">
-                  <div className="org-card-header">
-                    <div>
-                      <span className="org-code-pill">{org.code}</span>
-                      <h3 className="org-title">{org.name}</h3>
-                      <div className="org-type">{org.type}</div>
-                    </div>
+            {organizations.length === 0 ? (
+              <div
+                style={{
+                  background: '#ffffff',
+                  border: '2px dashed #cbd5e1',
+                  borderRadius: 12,
+                  padding: '48px 24px',
+                  textAlign: 'center',
+                  maxWidth: 620,
+                  margin: '30px auto',
+                }}
+              >
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                  <Building2 size={28} color="#2563eb" />
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>
+                  No Organizations Registered Yet
+                </h3>
+                <p style={{ fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5, marginBottom: 20 }}>
+                  Begin by setting up your educational organization. You will be prompted to choose whether it is a <strong>Single Branch</strong> institution or a <strong>Multiple Branch</strong> network. A tenant will be automatically provisioned for it.
+                </p>
+                {canManageUsers && (
+                  <button className="btn btn-primary" onClick={handleOpenAddOrg} style={{ padding: '10px 20px', fontSize: '0.9rem' }}>
+                    <Plus size={16} /> Create Organization & Tenant
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="orgs-list" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {organizations.map((org) => {
+                  const isSingle = (org.branches?.length || 0) <= 1;
 
-                    {canManageUsers && (
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setSelectedOrgForBranch(org);
-                          setBranchForm({
-                            name: '',
-                            code: '',
-                            city: 'Bangalore',
-                            address: '',
-                            isDefault: false,
-                          });
-                          setIsBranchModalOpen(true);
-                        }}
-                      >
-                        <Plus size={14} /> Add Branch
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="branches-grid">
-                    {org.branches.map((b) => {
-                      const isDefault = b.id === org.defaultBranchId;
-                      const isActive = b.id === activeBranchId;
-                      const isPrimary = b.id === currentUser?.primaryBranchId;
-
-                      return (
-                        <div
-                          key={b.id}
-                          className={`branch-item-card ${isActive ? 'active-branch-card' : ''}`}
-                        >
-                          <div className="branch-card-top">
-                            <h4 className="branch-card-name">
-                              {b.name}
-                              {isDefault && (
-                                <span className="default-star-badge" title="Organization Default Branch">
-                                  ★ Default
-                                </span>
-                              )}
-                              {isPrimary && (
-                                <span className="primary-star-badge" title="Your Primary Work Branch">
-                                  ★ Your Primary
-                                </span>
-                              )}
-                            </h4>
-                            <span className="branch-code-badge">{b.code}</span>
-                          </div>
-
-                          <div className="branch-card-city">
-                            <MapPin size={13} color="#64748b" />
-                            <span>{b.city}</span>
-                          </div>
-
-                          <div className="branch-card-address">{b.address}</div>
-
-                          <div className="branch-card-footer">
-                            {isActive ? (
-                              <span className="badge-currently-active">✓ Currently Active</span>
-                            ) : (
-                              <button
-                                className="btn-switch-branch"
-                                onClick={() => handleSelectBranch(b.id)}
+                  return (
+                    <div key={org.id} className="org-card">
+                      <div className="org-card-header">
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                            <span className="org-code-pill">{org.code}</span>
+                            {isSingle ? (
+                              <span
+                                style={{
+                                  background: '#f8fafc',
+                                  color: '#334155',
+                                  border: '1px solid #cbd5e1',
+                                  padding: '2px 8px',
+                                  borderRadius: 12,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                }}
                               >
-                                Switch to this Branch
-                              </button>
+                                🏢 Single Branch Institution
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  background: '#ecfdf5',
+                                  color: '#065f46',
+                                  border: '1px solid #a7f3d0',
+                                  padding: '2px 8px',
+                                  borderRadius: 12,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                }}
+                              >
+                                🏬 Multi-Branch Network ({org.branches.length} Branches)
+                              </span>
                             )}
                           </div>
+                          <h3 className="org-title">{org.name}</h3>
+                          <div className="org-type">
+                            {org.type} • Tenant ID: <code>{org.tenantId || activeTenantId}</code>
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+
+                        {canManageUsers && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setSelectedOrgForBranch(org);
+                                setBranchForm({
+                                  name: '',
+                                  code: '',
+                                  city: 'Bangalore',
+                                  address: '',
+                                  isDefault: false,
+                                });
+                                setIsBranchModalOpen(true);
+                              }}
+                              title={isSingle ? 'Expand this Single Branch organization by adding more campuses' : 'Add another branch'}
+                            >
+                              <Plus size={14} /> {isSingle ? 'Add Branch (Expand Campus)' : 'Add Branch'}
+                            </button>
+
+                            <button
+                              className="btn btn-sm"
+                              style={{
+                                background: '#fef2f2',
+                                color: '#b91c1c',
+                                border: '1px solid #fecaca',
+                                padding: '5px 10px',
+                                fontSize: '0.75rem',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                borderRadius: 6,
+                                cursor: 'pointer',
+                              }}
+                              onClick={() => handleDeleteOrg(org.id, org.name)}
+                              title="Remove this organization and all its branches"
+                            >
+                              <Trash2 size={13} /> Remove Organization
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="branches-grid">
+                        {org.branches?.map((b) => {
+                          const isDefault = b.id === org.defaultBranchId;
+                          const isActive = b.id === activeBranchId;
+                          const isPrimary = b.id === currentUser?.primaryBranchId;
+
+                          return (
+                            <div
+                              key={b.id}
+                              className={`branch-item-card ${isActive ? 'active-branch-card' : ''}`}
+                            >
+                              <div className="branch-card-top">
+                                <h4 className="branch-card-name">
+                                  {b.name}
+                                  {isDefault && (
+                                    <span className="default-star-badge" title="Organization Default Branch">
+                                      ★ Default
+                                    </span>
+                                  )}
+                                  {isPrimary && (
+                                    <span className="primary-star-badge" title="Your Primary Work Branch">
+                                      ★ Your Primary
+                                    </span>
+                                  )}
+                                </h4>
+                                <span className="branch-code-badge">{b.code}</span>
+                              </div>
+
+                              <div className="branch-card-city">
+                                <MapPin size={13} color="#64748b" />
+                                <span>{b.city}</span>
+                              </div>
+
+                              <div className="branch-card-address">{b.address}</div>
+
+                              <div className="branch-card-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                                <div>
+                                  {isActive ? (
+                                    <span className="badge-currently-active">✓ Currently Active</span>
+                                  ) : (
+                                    <button
+                                      className="btn-switch-branch"
+                                      onClick={() => handleSelectBranch(b.id)}
+                                    >
+                                      Switch to this Branch
+                                    </button>
+                                  )}
+                                </div>
+
+                                {canManageUsers && org.branches.length > 1 && (
+                                  <button
+                                    type="button"
+                                    style={{
+                                      background: 'none',
+                                      border: 'none',
+                                      color: '#94a3b8',
+                                      cursor: 'pointer',
+                                      padding: '4px 6px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      borderRadius: 4,
+                                      transition: 'color 0.15s ease',
+                                    }}
+                                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                                    onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                                    onClick={() => handleDeleteBranch(org.id, b.id, b.name)}
+                                    title={`Remove branch ${b.name}`}
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -9205,190 +9499,257 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 8: ADD TENANT (AUTO-GENERATED TENANT ID) */}
+      {/* MODAL: CREATE ORGANIZATION & INSTITUTIONAL TENANT */}
       {/* ======================================================== */}
-      {isTenantModalOpen && (
+      {(isOrgModalOpen || isTenantModalOpen) && (
         <div className="modal-overlay">
-          <div className="modal-dialog">
-            <div className="modal-header">
-              <div className="modal-title">
-                <School size={18} color="#2563eb" />
-                <span>Add Institutional Tenant (Auto-Generated ID)</span>
-              </div>
-              <button className="btn-close" onClick={() => setIsTenantModalOpen(false)}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveTenant} className="modal-body">
-              <div className="tenant-id-generator-box">
-                <div className="tenant-id-label">
-                  <span>Tenant ID (Auto-Generated by System):</span>
-                  <button
-                    type="button"
-                    className="btn-regenerate-id"
-                    onClick={handleRegenerateTenantId}
-                  >
-                    <RefreshCw size={12} /> Regenerate ID
-                  </button>
-                </div>
-                <div className="tenant-id-display">
-                  <code>{tenantForm.id}</code>
-                  <span className="auto-gen-badge">Auto-Generated</span>
-                </div>
-              </div>
-
-              <div className="form-group" style={{ marginTop: 14 }}>
-                <label className="form-label">
-                  Tenant Organization Name <span className="req-star">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Apex Global University System"
-                  value={tenantForm.name}
-                  onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Tenant Code</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. AGUS"
-                  value={tenantForm.code}
-                  onChange={(e) => setTenantForm({ ...tenantForm, code: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Custom Subdomain</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. apex.campusconnect.io"
-                  value={tenantForm.domain}
-                  onChange={(e) => setTenantForm({ ...tenantForm, domain: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">SaaS Subscription Plan</label>
-                <select
-                  className="form-select"
-                  value={tenantForm.tier}
-                  onChange={(e) => setTenantForm({ ...tenantForm, tier: e.target.value })}
-                >
-                  <option value="Enterprise Multi-Org Plan">Enterprise Multi-Org Plan</option>
-                  <option value="Growth Multi-Campus Plan">Growth Multi-Campus Plan</option>
-                  <option value="Standard Academic Plan">Standard Academic Plan</option>
-                </select>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setIsTenantModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Create Tenant with Auto-ID
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* MODAL 9: ADD ORGANIZATION */}
-      {/* ======================================================== */}
-      {isOrgModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-dialog">
+          <div className="modal-dialog" style={{ maxWidth: 580, maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <div className="modal-title">
                 <Building2 size={18} color="#2563eb" />
-                <span>Add Organization to {activeTenant.name}</span>
+                <span>Create Organization & Institutional Tenant</span>
               </div>
-              <button className="btn-close" onClick={() => setIsOrgModalOpen(false)}>
+              <button
+                className="btn-close"
+                onClick={() => {
+                  setIsOrgModalOpen(false);
+                  setIsTenantModalOpen(false);
+                }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleCreateOrg} className="modal-body">
+              {/* Branch Architecture Selection */}
+              <div className="form-group" style={{ marginBottom: 16 }}>
+                <label className="form-label" style={{ fontWeight: 700, fontSize: '0.875rem', marginBottom: 8, display: 'block' }}>
+                  🏢 Campus Architecture / Branch Structure <span className="req-star">*</span>
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  {/* Single Branch Card */}
+                  <div
+                    onClick={() => setOrgForm({ ...orgForm, branchStructure: 'single' })}
+                    style={{
+                      border: orgForm.branchStructure === 'single' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                      background: orgForm.branchStructure === 'single' ? '#eff6ff' : '#ffffff',
+                      borderRadius: 10,
+                      padding: '12px 14px',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <input
+                        type="radio"
+                        name="branchStructure"
+                        checked={orgForm.branchStructure === 'single'}
+                        onChange={() => setOrgForm({ ...orgForm, branchStructure: 'single' })}
+                        style={{ accentColor: '#2563eb' }}
+                      />
+                      <strong style={{ fontSize: '0.9rem', color: orgForm.branchStructure === 'single' ? '#1e40af' : '#1e293b' }}>
+                        Single Branch
+                      </strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', lineHeight: 1.35 }}>
+                      Standalone institution or single campus. Can be seamlessly expanded to multiple branches later at any time.
+                    </p>
+                  </div>
+
+                  {/* Multiple Branch Card */}
+                  <div
+                    onClick={() => setOrgForm({ ...orgForm, branchStructure: 'multiple' })}
+                    style={{
+                      border: orgForm.branchStructure === 'multiple' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                      background: orgForm.branchStructure === 'multiple' ? '#eff6ff' : '#ffffff',
+                      borderRadius: 10,
+                      padding: '12px 14px',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <input
+                        type="radio"
+                        name="branchStructure"
+                        checked={orgForm.branchStructure === 'multiple'}
+                        onChange={() => setOrgForm({ ...orgForm, branchStructure: 'multiple' })}
+                        style={{ accentColor: '#2563eb' }}
+                      />
+                      <strong style={{ fontSize: '0.9rem', color: orgForm.branchStructure === 'multiple' ? '#1e40af' : '#1e293b' }}>
+                        Multiple Branch
+                      </strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', lineHeight: 1.35 }}>
+                      Multi-campus group or consortium. Manages multiple branch locations, regional campuses, and cross-branch workflows.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Organization Basic Info */}
               <div className="form-group">
                 <label className="form-label">Organization Name <span className="req-star">*</span></label>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. Xavier Institute of Sciences"
+                  placeholder="e.g. Apex Global Academy"
                   value={orgForm.name}
                   onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })}
+                  required
                 />
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Institution Code</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. XIS"
-                  value={orgForm.code}
-                  onChange={(e) => setOrgForm({ ...orgForm, code: e.target.value })}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label">Institution Code</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. AGA"
+                    value={orgForm.code}
+                    onChange={(e) => setOrgForm({ ...orgForm, code: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Organization Type</label>
+                  <select
+                    className="form-select"
+                    value={orgForm.type}
+                    onChange={(e) => setOrgForm({ ...orgForm, type: e.target.value })}
+                  >
+                    <option value="Higher Education / University">Higher Education / University</option>
+                    <option value="K-12 & Pre-University">K-12 & Pre-University</option>
+                    <option value="School / College">School / College</option>
+                    <option value="Coaching / Test Prep Academy">Coaching / Test Prep Academy</option>
+                    <option value="Vocational & Skill Training">Vocational & Skill Training</option>
+                    <option value="Postgraduate & Executive Education">Postgraduate & Executive Education</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Organization Type</label>
-                <select
-                  className="form-select"
-                  value={orgForm.type}
-                  onChange={(e) => setOrgForm({ ...orgForm, type: e.target.value })}
-                >
-                  <option value="Higher Education / University">Higher Education / University</option>
-                  <option value="K-12 & Pre-University">K-12 & Pre-University</option>
-                  <option value="Postgraduate & Executive Education">Postgraduate & Executive Education</option>
-                </select>
-              </div>
-
-              <div style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: 8 }}>
-                  Default Branch Details:
+              {/* Branch Details */}
+              <div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <MapPin size={14} color="#2563eb" />
+                  <span>{orgForm.branchStructure === 'multiple' ? 'Primary Head Branch (HQ Campus)' : 'Primary Campus Details'}</span>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Default Branch Name</label>
+                  <label className="form-label">Branch Name</label>
                   <input
                     type="text"
                     className="form-input"
                     value={orgForm.branchName}
+                    placeholder="e.g. Main Campus"
                     onChange={(e) => setOrgForm({ ...orgForm, branchName: e.target.value })}
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label">City</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={orgForm.branchCity}
-                    onChange={(e) => setOrgForm({ ...orgForm, branchCity: e.target.value })}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="form-group">
+                    <label className="form-label">City</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={orgForm.branchCity}
+                      placeholder="e.g. Bangalore"
+                      onChange={(e) => setOrgForm({ ...orgForm, branchCity: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Address / Landmark</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={orgForm.branchAddress}
+                      placeholder="e.g. Outer Ring Road, Sector 4"
+                      onChange={(e) => setOrgForm({ ...orgForm, branchAddress: e.target.value })}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="modal-footer">
+              {/* Multiple Branch: Optional Second Branch */}
+              {orgForm.branchStructure === 'multiple' && (
+                <div style={{ marginTop: 10, padding: '12px 14px', background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#166534', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Plus size={14} color="#16a34a" />
+                    <span>Secondary Branch (Optional Initial Setup)</span>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Branch 2 Name</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={orgForm.branch2Name}
+                      placeholder="e.g. City Center Branch (or leave empty to add later)"
+                      onChange={(e) => setOrgForm({ ...orgForm, branch2Name: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div className="form-group">
+                      <label className="form-label">City</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={orgForm.branch2City}
+                        placeholder="e.g. Bangalore"
+                        onChange={(e) => setOrgForm({ ...orgForm, branch2City: e.target.value })}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Address</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={orgForm.branch2Address}
+                        placeholder="e.g. Central Mall Road"
+                        onChange={(e) => setOrgForm({ ...orgForm, branch2Address: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <p style={{ fontSize: '0.725rem', color: '#15803d', margin: '4px 0 0' }}>
+                    💡 Additional branches can also be created at any time using the <strong>"+ Add Branch"</strong> button in the Organizations tab.
+                  </p>
+                </div>
+              )}
+
+              {/* Automatic Tenant Creation Box */}
+              <div style={{ marginTop: 12, padding: '12px 14px', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    🔑 Institutional Tenant Creation
+                  </div>
+                  <button
+                    type="button"
+                    style={{ fontSize: '0.72rem', padding: '2px 8px', background: '#dbeafe', color: '#1e40af', border: 'none', borderRadius: 4, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                    onClick={() => setOrgForm((prev) => ({ ...prev, tenantId: generateTenantId() }))}
+                  >
+                    <RefreshCw size={11} /> Regenerate ID
+                  </button>
+                </div>
+                <div style={{ fontSize: '0.85rem', color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span>Tenant ID: <code style={{ fontWeight: 700, color: '#1d4ed8' }}>{orgForm.tenantId}</code></span>
+                  <span style={{ fontSize: '0.7rem', color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>Auto-Generated</span>
+                </div>
+                <p style={{ fontSize: '0.75rem', color: '#475569', margin: '4px 0 0', lineHeight: 1.35 }}>
+                  Submitting will automatically create the organization and provision Tenant <strong>{orgForm.name || 'Your Institution'}</strong>.
+                </p>
+              </div>
+
+              <div className="modal-footer" style={{ marginTop: 16 }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setIsOrgModalOpen(false)}
+                  onClick={() => {
+                    setIsOrgModalOpen(false);
+                    setIsTenantModalOpen(false);
+                  }}
                 >
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Create Organization
+                  Create Organization & Provision Tenant
                 </button>
               </div>
             </form>
@@ -9397,7 +9758,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 10: ADD BRANCH */}
+      {/* MODAL 10: ADD BRANCH (EXPANSION) */}
       {/* ======================================================== */}
       {isBranchModalOpen && selectedOrgForBranch && (
         <div className="modal-overlay">
@@ -9413,6 +9774,18 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
             </div>
 
             <form onSubmit={handleAddBranch} className="modal-body">
+              {/* Expansion Notice */}
+              {(selectedOrgForBranch.branches || []).length <= 1 && (
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 14px', marginBottom: 14 }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8' }}>
+                    🚀 Campus Expansion
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#1e3a8a', marginTop: 2 }}>
+                    Adding this branch will automatically expand <strong>{selectedOrgForBranch.name}</strong> from a Single Branch institution into a <strong>Multi-Branch Network</strong>.
+                  </div>
+                </div>
+              )}
+
               <div className="form-group">
                 <label className="form-label">Branch Name <span className="req-star">*</span></label>
                 <input
@@ -9421,6 +9794,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   placeholder="e.g. East Valley Campus"
                   value={branchForm.name}
                   onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
+                  required
                 />
               </div>
 
@@ -9457,6 +9831,19 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 />
               </div>
 
+              <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                <input
+                  type="checkbox"
+                  id="branchIsDefault"
+                  checked={branchForm.isDefault}
+                  onChange={(e) => setBranchForm({ ...branchForm, isDefault: e.target.checked })}
+                  style={{ accentColor: '#2563eb' }}
+                />
+                <label htmlFor="branchIsDefault" style={{ fontSize: '0.825rem', color: '#334155', cursor: 'pointer', margin: 0 }}>
+                  Set as Primary / Default operational branch for this organization
+                </label>
+              </div>
+
               <div className="modal-footer">
                 <button
                   type="button"
@@ -9466,7 +9853,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Add Branch
+                  Save Branch & Expand Network
                 </button>
               </div>
             </form>
