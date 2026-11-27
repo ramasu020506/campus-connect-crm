@@ -4534,7 +4534,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                     </div>
                     <div className="dashboard-card-body">
                       <div className="branch-compare-grid">
-                        {userAssignedBranches.map((b) => {
+                        {userAllowedBranches.map((b) => {
                           const isActive = b.id === activeBranchId;
                           const isPrimary = b.id === currentUser?.primaryBranchId;
                           const bLeads = leads.filter((l) => l.branchId === b.id && l.tenantId === activeTenantId);
