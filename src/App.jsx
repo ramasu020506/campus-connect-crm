@@ -370,8 +370,17 @@ export default function App() {
   const [duplicateAlert, setDuplicateAlert] = useState(null);
 
   // ----------------------------------------------------
-  // Authentication & Login Modal State
+  // Authentication & Login Gate State
   // ----------------------------------------------------
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    try {
+      return localStorage.getItem('cc_crm_v10_is_authenticated') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [loginMode, setLoginMode] = useState('tenant'); // 'tenant' | 'platform'
+  const [loginTenantId, setLoginTenantId] = useState('');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginEmail, setLoginEmail] = useState('rahman.rjy@gmail.com');
   const [loginPassword, setLoginPassword] = useState('Rahman@777');
@@ -643,6 +652,7 @@ export default function App() {
     setLoginError('');
     const inputEmail = loginEmail.trim().toLowerCase();
     const inputPass = loginPassword.trim();
+    const inputTenantId = loginTenantId.trim().toUpperCase();
 
     if (!inputEmail) {
       setLoginError('Please enter your email address.');
@@ -653,12 +663,14 @@ export default function App() {
       return;
     }
 
+    const isPlatformAdmin = inputEmail === 'rahman.rjy@gmail.com';
+
     let matchedUser = users.find(
       (u) => u.email && u.email.trim().toLowerCase() === inputEmail
     );
 
     // Guaranteed Platform Admin fallback: Ensure rahman.rjy@gmail.com / Rahman@777 always logs in cleanly as Platform Admin (super_admin)
-    if (!matchedUser && inputEmail === 'rahman.rjy@gmail.com') {
+    if (!matchedUser && isPlatformAdmin) {
       const platformAdminUser = {
         id: 'usr-platform-admin',
         tenantId: activeTenant?.id || 'TNT-001',
@@ -682,6 +694,23 @@ export default function App() {
       return;
     }
 
+    // For Tenant Users & Tenant Super Admins, validate the Tenant ID
+    if (!isPlatformAdmin && matchedUser.role !== 'super_admin') {
+      if (!inputTenantId) {
+        setLoginError('Please enter your institutional Tenant ID.');
+        return;
+      }
+      const targetTenant = tenants.find((t) => t.id?.toUpperCase() === inputTenantId);
+      if (!targetTenant) {
+        setLoginError(`Tenant ID "${inputTenantId}" does not exist. Please check your Tenant ID.`);
+        return;
+      }
+      if (matchedUser.tenantId && matchedUser.tenantId.toUpperCase() !== inputTenantId) {
+        setLoginError(`Account "${inputEmail}" is not authorized for Tenant ID "${inputTenantId}".`);
+        return;
+      }
+    }
+
     const isPasswordValid = matchedUser.password === inputPass ||
       (matchedUser.email?.toLowerCase() === 'rahman.rjy@gmail.com' && inputPass === 'Rahman@777');
 
@@ -691,7 +720,12 @@ export default function App() {
     }
 
     // Authenticated successfully!
+    setIsAuthenticated(true);
+    localStorage.setItem('cc_crm_v10_is_authenticated', 'true');
     handleSwitchUser(matchedUser);
+    if (matchedUser.tenantId) {
+      setActiveTenantId(matchedUser.tenantId);
+    }
     setIsLoginModalOpen(false);
     setLoginError('');
     showToast(`✅ Welcome back, ${matchedUser.name}! Signed in as ${ROLE_DEFINITIONS[matchedUser.role]?.label || matchedUser.role}.`);
@@ -699,7 +733,9 @@ export default function App() {
 
   const handleLogout = () => {
     setIsUserMenuOpen(false);
-    setIsLoginModalOpen(true);
+    setIsAuthenticated(false);
+    localStorage.removeItem('cc_crm_v10_is_authenticated');
+    setLoginError('');
     showToast('Signed out of session. Please sign in with your credentials.');
   };
 
@@ -3033,7 +3069,9 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
       branch2Name: '',
       branch2City: 'Bangalore',
       branch2Address: '',
+      tenantIdMode: 'auto', // 'auto' | 'manual'
       tenantId: generateTenantId(),
+      manualTenantId: '',
       tier: 'Enterprise SaaS Plan',
       createTenantSuperAdmin: true,
       tenantSuperAdminName: '',
@@ -3052,7 +3090,26 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     }
 
     const orgId = `org-${Date.now().toString().slice(-4)}`;
-    const tenantId = orgForm.tenantId || generateTenantId();
+    let tenantId = '';
+    if (orgForm.tenantIdMode === 'manual') {
+      const customId = orgForm.manualTenantId?.trim().toUpperCase();
+      if (!customId) {
+        showToast('⚠️ Please enter a custom Tenant ID or select Auto-Generated.');
+        return;
+      }
+      if (customId.length < 3) {
+        showToast('⚠️ Manual Tenant ID must be at least 3 characters.');
+        return;
+      }
+      if (tenants.some((t) => t.id?.toUpperCase() === customId)) {
+        showToast(`⚠️ Tenant ID "${customId}" already exists. Please choose a unique Tenant ID.`);
+        return;
+      }
+      tenantId = customId;
+    } else {
+      tenantId = orgForm.tenantId || generateTenantId();
+    }
+
     const branch1Id = `branch-${Date.now().toString().slice(-4)}-1`;
     const isMulti = orgForm.branchStructure === 'multiple';
     const branch2Id = isMulti && orgForm.branch2Name?.trim()
@@ -3085,6 +3142,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     // 2. Create the Tenant
     const newTenant = {
       id: tenantId,
+      idType: orgForm.tenantIdMode === 'manual' ? 'Manual / Custom' : 'Auto-Generated',
       name: orgForm.name.trim(),
       code: orgForm.code ? orgForm.code.toUpperCase() : orgForm.name.slice(0, 4).toUpperCase(),
       domain: `${orgForm.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.campusconnect.io`,
@@ -3312,6 +3370,372 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
     }
     showToast(`🗑️ Branch "${branchName}" removed.`);
   };
+
+  // ----------------------------------------------------
+  // Render Full-Screen Login Gate or Main CRM Application
+  // ----------------------------------------------------
+  if (!isAuthenticated) {
+    const activeTenantAdmin = users.find((u) => u.role === 'tenant_admin' && (u.tenantId === activeTenantId || !u.tenantId)) || users.find((u) => u.role === 'tenant_admin');
+
+    return (
+      <div
+        className="login-screen-wrapper"
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)',
+          padding: '24px 16px',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* Toast Notification */}
+        {toastMessage && (
+          <div className="toast-banner">
+            <Sparkles size={16} />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
+        <div
+          style={{
+            width: '100%',
+            maxWidth: 480,
+            background: '#ffffff',
+            borderRadius: 16,
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Card Header */}
+          <div
+            style={{
+              padding: '28px 28px 20px',
+              background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
+              color: '#ffffff',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                background: 'rgba(255, 255, 255, 0.15)',
+                backdropFilter: 'blur(8px)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <GraduationCap size={28} color="#ffffff" />
+            </div>
+            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+              Campus Connect CRM
+            </h1>
+            <p style={{ fontSize: '0.8rem', color: '#bfdbfe', margin: '4px 0 0', fontWeight: 500 }}>
+              Multi-Tenant Institution & Admissions Platform
+            </p>
+          </div>
+
+          {/* Login Mode Switcher Tabs */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              borderBottom: '1px solid #e2e8f0',
+              background: '#f8fafc',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('tenant');
+                setLoginError('');
+              }}
+              style={{
+                padding: '12px 14px',
+                fontSize: '0.825rem',
+                fontWeight: 700,
+                border: 'none',
+                background: loginMode === 'tenant' ? '#ffffff' : 'transparent',
+                color: loginMode === 'tenant' ? '#2563eb' : '#64748b',
+                borderBottom: loginMode === 'tenant' ? '2px solid #2563eb' : '2px solid transparent',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Building2 size={16} />
+              <span>Tenant / Staff Login</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('platform');
+                setLoginError('');
+                setLoginEmail('rahman.rjy@gmail.com');
+                setLoginPassword('Rahman@777');
+                setLoginTenantId('');
+              }}
+              style={{
+                padding: '12px 14px',
+                fontSize: '0.825rem',
+                fontWeight: 700,
+                border: 'none',
+                background: loginMode === 'platform' ? '#ffffff' : 'transparent',
+                color: loginMode === 'platform' ? '#7c3aed' : '#64748b',
+                borderBottom: loginMode === 'platform' ? '2px solid #7c3aed' : '2px solid transparent',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Crown size={16} />
+              <span>Platform Admin</span>
+            </button>
+          </div>
+
+          {/* Form Body */}
+          <form onSubmit={handleLoginWithCredentials} style={{ padding: '24px 28px' }}>
+            {loginError && (
+              <div
+                style={{
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: 8,
+                  padding: '10px 14px',
+                  color: '#b91c1c',
+                  fontSize: '0.825rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 16,
+                }}
+              >
+                <AlertCircle size={16} />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            {/* Tenant ID Input (only in Tenant mode) */}
+            {loginMode === 'tenant' ? (
+              <div className="form-group" style={{ marginBottom: 16 }}>
+                <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Building2 size={14} color="#2563eb" />
+                    <span>Institutional Tenant ID</span>
+                    <span className="req-star">*</span>
+                  </span>
+                  <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500 }}>
+                    Auto-generated or Manual
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. TNT-001 or custom Tenant ID"
+                  value={loginTenantId}
+                  onChange={(e) => setLoginTenantId(e.target.value.toUpperCase().trim())}
+                  style={{ fontWeight: 600, letterSpacing: '0.03em' }}
+                  required
+                />
+                {tenants.length > 0 && (
+                  <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Tenants:</span>
+                    {tenants.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setLoginTenantId(t.id)}
+                        style={{
+                          fontSize: '0.7rem',
+                          padding: '1px 7px',
+                          background: loginTenantId === t.id ? '#dbeafe' : '#f1f5f9',
+                          color: loginTenantId === t.id ? '#1d4ed8' : '#475569',
+                          border: loginTenantId === t.id ? '1px solid #93c5fd' : '1px solid #e2e8f0',
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {t.id} {t.name ? `(${t.name})` : ''}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ marginBottom: 16, padding: '10px 12px', background: '#faf5ff', borderRadius: 8, border: '1px solid #e9d5ff', fontSize: '0.775rem', color: '#6b21a8' }}>
+                🛡️ <strong>Platform Admin Access:</strong> Master SaaS authority. Tenant ID is not required.
+              </div>
+            )}
+
+            {/* Email Address */}
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <Mail size={14} color="#2563eb" />
+                <span>Email Address</span>
+                <span className="req-star">*</span>
+              </label>
+              <input
+                type="email"
+                className="form-input"
+                placeholder={loginMode === 'platform' ? 'rahman.rjy@gmail.com' : 'e.g. director@stjude.edu'}
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            {/* Password */}
+            <div className="form-group" style={{ marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                  <Lock size={14} color="#2563eb" />
+                  <span>Password</span>
+                  <span className="req-star">*</span>
+                </label>
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.725rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: 0 }}
+                  onClick={() => setShowLoginPassword(!showLoginPassword)}
+                >
+                  <Eye size={12} />
+                  <span>{showLoginPassword ? 'Hide' : 'Show'}</span>
+                </button>
+              </div>
+              <input
+                type={showLoginPassword ? 'text' : 'password'}
+                className="form-input"
+                placeholder="Enter password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{
+                width: '100%',
+                padding: '12px',
+                fontSize: '0.9rem',
+                fontWeight: 700,
+                justifyContent: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                borderRadius: 8,
+                background: loginMode === 'platform' ? 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)' : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                border: 'none',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                cursor: 'pointer',
+              }}
+            >
+              <LogIn size={16} />
+              <span>{loginMode === 'platform' ? 'Sign In as Platform Admin' : 'Sign In to Workspace'}</span>
+            </button>
+
+            {/* 1-Click Credentials Helper / Auto-Fill */}
+            <div style={{ marginTop: 24, paddingTop: 18, borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10 }}>
+                ⚡ 1-Click Demo & Staff Credentials
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {/* Platform Admin Quick-Fill */}
+                <div
+                  style={{
+                    background: '#faf5ff',
+                    border: '1px solid #e9d5ff',
+                    borderRadius: 8,
+                    padding: '8px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#7c3aed' }}>
+                      🛡️ Platform Admin: <span style={{ fontWeight: 400, color: '#334155' }}>rahman.rjy@gmail.com</span>
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                      Password: <code style={{ color: '#6b21a8', fontWeight: 700 }}>Rahman@777</code>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ fontSize: '0.72rem', padding: '4px 8px', background: '#7c3aed', color: '#ffffff', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+                    onClick={() => {
+                      setLoginMode('platform');
+                      setLoginEmail('rahman.rjy@gmail.com');
+                      setLoginPassword('Rahman@777');
+                      setLoginTenantId('');
+                      setLoginError('');
+                    }}
+                  >
+                    Auto-Fill
+                  </button>
+                </div>
+
+                {/* Tenant Super Admin Quick-Fill */}
+                {activeTenantAdmin && (
+                  <div
+                    style={{
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#1d4ed8' }}>
+                        👑 Tenant Super Admin: <span style={{ fontWeight: 400, color: '#334155' }}>{activeTenantAdmin.email}</span>
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                        Tenant ID: <code style={{ color: '#1d4ed8', fontWeight: 700 }}>{activeTenantAdmin.tenantId}</code> • Pass: <code style={{ color: '#1e40af', fontWeight: 700 }}>{activeTenantAdmin.password}</code>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      style={{ fontSize: '0.72rem', padding: '4px 8px', borderRadius: 4, cursor: 'pointer' }}
+                      onClick={() => {
+                        setLoginMode('tenant');
+                        setLoginTenantId(activeTenantAdmin.tenantId || 'TNT-001');
+                        setLoginEmail(activeTenantAdmin.email);
+                        setLoginPassword(activeTenantAdmin.password);
+                        setLoginError('');
+                      }}
+                    >
+                      Auto-Fill
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   // ----------------------------------------------------
   // Render Main Layout
@@ -9775,27 +10199,106 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 </div>
               )}
 
-              {/* Automatic Tenant Creation Box */}
-              <div style={{ marginTop: 12, padding: '12px 14px', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    🔑 Institutional Tenant Creation
-                  </div>
-                  <button
-                    type="button"
-                    style={{ fontSize: '0.72rem', padding: '2px 8px', background: '#dbeafe', color: '#1e40af', border: 'none', borderRadius: 4, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
-                    onClick={() => setOrgForm((prev) => ({ ...prev, tenantId: generateTenantId() }))}
+              {/* Tenant ID Mode Selection (Auto-Generated vs Manual/Custom) */}
+              <div style={{ marginTop: 12, padding: '14px 16px', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Building2 size={15} color="#2563eb" />
+                  <span>Institutional Tenant ID Configuration</span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+                  {/* Option 1: Auto Generated */}
+                  <div
+                    onClick={() => setOrgForm({ ...orgForm, tenantIdMode: 'auto' })}
+                    style={{
+                      border: orgForm.tenantIdMode === 'auto' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                      background: orgForm.tenantIdMode === 'auto' ? '#ffffff' : '#f8fafc',
+                      borderRadius: 8,
+                      padding: '10px 12px',
+                      cursor: 'pointer',
+                    }}
                   >
-                    <RefreshCw size={11} /> Regenerate ID
-                  </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <input
+                        type="radio"
+                        name="tenantIdMode"
+                        checked={orgForm.tenantIdMode === 'auto'}
+                        onChange={() => setOrgForm({ ...orgForm, tenantIdMode: 'auto' })}
+                        style={{ accentColor: '#2563eb' }}
+                      />
+                      <strong style={{ fontSize: '0.825rem', color: orgForm.tenantIdMode === 'auto' ? '#1d4ed8' : '#334155' }}>
+                        ⚡ Auto-Generated ID
+                      </strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748b' }}>
+                      System assigns a unique ID automatically (e.g. TNT-58291).
+                    </p>
+                  </div>
+
+                  {/* Option 2: Manual / Custom */}
+                  <div
+                    onClick={() => setOrgForm({ ...orgForm, tenantIdMode: 'manual' })}
+                    style={{
+                      border: orgForm.tenantIdMode === 'manual' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                      background: orgForm.tenantIdMode === 'manual' ? '#ffffff' : '#f8fafc',
+                      borderRadius: 8,
+                      padding: '10px 12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <input
+                        type="radio"
+                        name="tenantIdMode"
+                        checked={orgForm.tenantIdMode === 'manual'}
+                        onChange={() => setOrgForm({ ...orgForm, tenantIdMode: 'manual' })}
+                        style={{ accentColor: '#2563eb' }}
+                      />
+                      <strong style={{ fontSize: '0.825rem', color: orgForm.tenantIdMode === 'manual' ? '#1d4ed8' : '#334155' }}>
+                        ✏️ Manual / Custom ID
+                      </strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748b' }}>
+                      Create a custom institutional code (e.g. TNT-STJUDE).
+                    </p>
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.85rem', color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>Tenant ID: <code style={{ fontWeight: 700, color: '#1d4ed8' }}>{orgForm.tenantId}</code></span>
-                  <span style={{ fontSize: '0.7rem', color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>Auto-Generated</span>
-                </div>
-                <p style={{ fontSize: '0.75rem', color: '#475569', margin: '4px 0 0', lineHeight: 1.35 }}>
-                  Submitting will automatically create the organization and provision Tenant <strong>{orgForm.name || 'Your Institution'}</strong>.
-                </p>
+
+                {orgForm.tenantIdMode === 'auto' ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '8px 12px', borderRadius: 6, border: '1px solid #dbeafe' }}>
+                    <div style={{ fontSize: '0.85rem', color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>Assigned ID: <code style={{ fontWeight: 700, color: '#1d4ed8', fontSize: '0.9rem' }}>{orgForm.tenantId}</code></span>
+                      <span style={{ fontSize: '0.675rem', color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: 4, fontWeight: 600 }}>Auto-Generated</span>
+                    </div>
+                    <button
+                      type="button"
+                      style={{ fontSize: '0.72rem', padding: '3px 8px', background: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe', borderRadius: 4, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                      onClick={() => setOrgForm((prev) => ({ ...prev, tenantId: generateTenantId() }))}
+                    >
+                      <RefreshCw size={11} /> Regenerate
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 6, border: '1px solid #dbeafe' }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label className="form-label" style={{ fontSize: '0.775rem', fontWeight: 600, marginBottom: 4 }}>
+                        Enter Custom / Manual Tenant ID <span className="req-star">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="e.g. TNT-STJUDE or APEX-01"
+                        value={orgForm.manualTenantId}
+                        onChange={(e) => setOrgForm({ ...orgForm, manualTenantId: e.target.value.toUpperCase().replace(/[^A-Z0-9\-_]/g, '') })}
+                        style={{ fontWeight: 600, letterSpacing: '0.04em' }}
+                        required={orgForm.tenantIdMode === 'manual'}
+                      />
+                      <span style={{ fontSize: '0.7rem', color: '#64748b', marginTop: 3, display: 'block' }}>
+                        Must be unique. Alphanumeric, uppercase and hyphens. Tenant staff will use this ID to sign in.
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tenant Super Admin Account Provisioning */}
@@ -10876,6 +11379,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                             className="btn btn-primary btn-sm"
                             style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap', borderRadius: 6 }}
                             onClick={() => {
+                              setLoginTenantId(activeTenantAdmin.tenantId || 'TNT-001');
                               setLoginEmail(activeTenantAdmin.email);
                               setLoginPassword(activeTenantAdmin.password);
                               setLoginError('');
@@ -10908,6 +11412,26 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                     <span>{loginError}</span>
                   </div>
                 )}
+
+                <div className="form-group" style={{ marginBottom: 14 }}>
+                  <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Building2 size={14} color="#64748b" />
+                      <span>Tenant ID</span>
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 400 }}>
+                      (Optional for Platform Admin)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={loginTenantId}
+                    onChange={(e) => setLoginTenantId(e.target.value.toUpperCase().trim())}
+                    placeholder="e.g. TNT-001 or custom Tenant ID"
+                    style={{ width: '100%', padding: '9px 12px', fontSize: '0.9rem', borderRadius: 6, border: '1px solid #cbd5e1', fontWeight: 600 }}
+                  />
+                </div>
 
                 <div className="form-group" style={{ marginBottom: 14 }}>
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
