@@ -3775,6 +3775,28 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* Logout Header & Navigation Tab Buttons */
+.btn-logout-header {
+  transition: all 0.2s ease;
+}
+
+.btn-logout-header:hover {
+  background: #fee2e2 !important;
+  border-color: #f87171 !important;
+  color: #b91c1c !important;
+  transform: translateY(-1px);
+}
+
+.nav-tab-logout-btn {
+  transition: all 0.2s ease;
+}
+
+.nav-tab-logout-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #f87171 !important;
+  color: #b91c1c !important;
+}
+
 
 
 

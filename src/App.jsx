@@ -3765,7 +3765,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button
                 className="btn btn-secondary btn-sm"
                 onClick={() => setIsPwaModalOpen(true)}
@@ -3779,6 +3779,15 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 style={{ background: '#2563eb', color: '#ffffff', fontSize: '0.75rem' }}
               >
                 🖥️ Desktop CRM
+              </button>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={handleLogout}
+                title="Sign Out / Log Out"
+                style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
+              >
+                <LogOut size={13} color="#dc2626" />
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -4285,6 +4294,15 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   >
                     Switch to Full Desktop CRM View
                   </button>
+
+                  <button
+                    className="btn btn-secondary"
+                    onClick={handleLogout}
+                    style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, padding: '10px 14px', background: '#fff1f2', color: '#dc2626', border: '1px solid #fecaca', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    <LogOut size={15} color="#dc2626" />
+                    <span>Sign Out / Logout</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -4630,6 +4648,30 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
             )}
           </div>
 
+          {/* Prominent Direct Logout / Sign Out Button */}
+          <button
+            className="btn btn-logout-header"
+            onClick={handleLogout}
+            title="Sign out of CampusConnect CRM"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '7px 14px',
+              borderRadius: 6,
+              cursor: 'pointer',
+              border: '1px solid #fecaca',
+              background: '#fff1f2',
+              color: '#dc2626',
+              fontWeight: 700,
+              fontSize: '0.82rem',
+              boxShadow: '0 1px 2px rgba(220, 38, 38, 0.08)'
+            }}
+          >
+            <LogOut size={15} color="#dc2626" />
+            <span>Logout</span>
+          </button>
+
           {/* Direct Login / Switch Button */}
           <button
             className="btn btn-secondary btn-sm"
@@ -4750,6 +4792,27 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
           >
             <Settings size={16} />
             <span>Settings & Role Views</span>
+          </button>
+
+          {/* Quick Logout Nav Button */}
+          <button
+            className="nav-tab-btn nav-tab-logout-btn"
+            onClick={handleLogout}
+            title="Log Out of CampusConnect CRM"
+            style={{
+              marginLeft: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              color: '#dc2626',
+              fontWeight: 700,
+              background: '#fff1f2',
+              borderColor: '#fecaca',
+              cursor: 'pointer'
+            }}
+          >
+            <LogOut size={16} color="#dc2626" />
+            <span>Logout</span>
           </button>
         </div>
       </nav>
