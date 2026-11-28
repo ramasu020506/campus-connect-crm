@@ -758,6 +758,14 @@ export default function App() {
     return groups.filter((g) => g.tenantId === activeTenantId);
   }, [groups, activeTenantId]);
 
+  // 4B. Filtered Staff Members for Active Tenant (for Lead Assignment & Ownership)
+  const tenantStaffMembers = useMemo(() => {
+    return users.filter((u) => {
+      const matchesTenant = currentUser.role === 'super_admin' ? true : (u.tenantId === activeTenantId || !u.tenantId);
+      return matchesTenant && u.status !== 'Inactive';
+    });
+  }, [users, activeTenantId, currentUser.role]);
+
   // ----------------------------------------------------
   // 5. Navigation Tabs
   // ----------------------------------------------------
@@ -1427,6 +1435,8 @@ export default function App() {
     courseId: '',
     classId: '',
     groupId: '',
+    assignedStaffId: '',
+    assignedStaffName: '',
     status: 'Inquiry',
     priority: 'Medium',
     // Student Residential Address: Address is MANDATORY *, Remaining 7 fields are OPTIONAL
@@ -1475,6 +1485,8 @@ export default function App() {
       courseId: initialCourse?.id || '',
       classId: initialClass?.id || '',
       groupId: initialGroups[0]?.id || '',
+      assignedStaffId: currentUser.role !== 'super_admin' ? currentUser.id : '',
+      assignedStaffName: currentUser.role !== 'super_admin' ? currentUser.name : '',
       city: activeBranch?.city || 'Bangalore',
       attendAddress: `${activeBranch?.name || 'Main Campus'} - Admissions Center`,
       attendStatus: 'Attended',
@@ -1489,6 +1501,8 @@ export default function App() {
     setActiveLead(lead);
     setLeadForm({
       ...lead,
+      assignedStaffId: lead.ownerId || lead.assignedStaffId || '',
+      assignedStaffName: lead.ownerName || lead.assignedTo || '',
       parentName: lead.parentName || '',
       parentPhone: lead.parentPhone || '',
       source: lead.source || 'Walk-in',
@@ -1609,12 +1623,20 @@ export default function App() {
     };
 
     if (isEditingLead && activeLead) {
+      const targetStaff = users.find((u) => u.id === leadForm.assignedStaffId);
+      const ownerId = targetStaff ? targetStaff.id : (leadForm.assignedStaffId ? leadForm.assignedStaffId : activeLead.ownerId);
+      const ownerName = targetStaff ? targetStaff.name : (leadForm.assignedStaffName || activeLead.ownerName || 'Unassigned');
+
       const updated = leads.map((l) =>
         l.id === activeLead.id
           ? {
               ...l,
               ...leadForm,
               ...normalizedAddressPayload,
+              ownerId,
+              ownerName,
+              assignedTo: ownerName,
+              assignedStaffId: ownerId,
               phone: leadForm.phone || leadForm.parentPhone,
               parentPhone: leadForm.parentPhone || leadForm.phone,
               course: assignedCourse ? assignedCourse.name : l.course,
@@ -1624,13 +1646,17 @@ export default function App() {
           : l
       );
       setLeads(updated);
-      showToast(`Lead "${leadForm.name}" updated successfully.`);
+      if (activeLead && activeLead.id === activeLead.id) {
+        setActiveLead(updated.find((l) => l.id === activeLead.id));
+      }
+      showToast(`Lead "${leadForm.name}" updated successfully. Assigned to: ${ownerName}`);
     } else {
       // Sole Lead Ownership Rule:
-      // When any teacher or staff enters the lead, they are the sole owner
-      const isSole = isSoleOwnerMode || currentUser.role === 'counselor';
-      const ownerId = isSole ? currentUser.id : null;
-      const ownerName = isSole ? currentUser.name : 'Unassigned';
+      // When any staff enters or selects a staff member, that staff member is assigned
+      const targetStaff = users.find((u) => u.id === leadForm.assignedStaffId);
+      const isSole = isSoleOwnerMode || currentUser.role === 'admissions_counselor' || currentUser.role === 'counselor';
+      const ownerId = targetStaff ? targetStaff.id : (isSole ? currentUser.id : null);
+      const ownerName = targetStaff ? targetStaff.name : (isSole ? currentUser.name : 'Unassigned');
 
       const newLead = {
         ...leadForm,
@@ -1649,23 +1675,65 @@ export default function App() {
         ownerId,
         ownerName,
         assignedTo: ownerName,
+        assignedStaffId: ownerId,
         source: leadForm.source || (isSoleOwnerMode ? 'Teacher PRV Mobile App' : 'Walk-in'),
         communicationLogs: [
           {
             id: `log-${Date.now()}`,
             type: 'system',
-            content: `Lead created by ${currentUser.name} as Sole Owner via ${leadForm.source || (isSoleOwnerMode ? 'Teacher PRV Mobile App' : 'Walk-in')}.`,
+            content: `Lead created by ${currentUser.name} and assigned to ${ownerName} as Sole Owner (${leadForm.source || (isSoleOwnerMode ? 'Teacher PRV Mobile App' : 'Walk-in')}).`,
             timestamp: new Date().toISOString(),
             staffName: currentUser.name,
           },
         ],
       };
       setLeads([newLead, ...leads]);
-      showToast(`✅ New lead created for "${leadForm.name}". Sole Owner: ${ownerName}.`);
+      showToast(`✅ New lead created for "${leadForm.name}". Assigned to: ${ownerName}.`);
     }
 
     setDuplicateAlert(null);
     setIsLeadModalOpen(false);
+  };
+
+  const handleQuickAssignLead = (leadId, targetStaffId) => {
+    const targetUser = users.find((u) => u.id === targetStaffId);
+    const newOwnerName = targetUser ? targetUser.name : 'Unassigned';
+    const newOwnerId = targetUser ? targetUser.id : null;
+
+    const updated = leads.map((l) => {
+      if (l.id === leadId) {
+        const newLog = {
+          id: `log-${Date.now()}`,
+          type: 'system',
+          content: targetUser
+            ? `Lead assigned to ${targetUser.name} (${ROLE_DEFINITIONS[targetUser.role]?.label || targetUser.role}) by ${currentUser.name}.`
+            : `Lead unassigned by ${currentUser.name}.`,
+          timestamp: new Date().toISOString(),
+          staffName: currentUser.name,
+        };
+        return {
+          ...l,
+          ownerId: newOwnerId,
+          ownerName: newOwnerName,
+          assignedTo: newOwnerName,
+          assignedStaffId: newOwnerId,
+          communicationLogs: [newLog, ...(l.communicationLogs || [])],
+        };
+      }
+      return l;
+    });
+
+    setLeads(updated);
+    if (activeLead && activeLead.id === leadId) {
+      setActiveLead((prev) => ({
+        ...prev,
+        ownerId: newOwnerId,
+        ownerName: newOwnerName,
+        assignedTo: newOwnerName,
+        assignedStaffId: newOwnerId,
+      }));
+    }
+    showToast(targetUser ? `✅ Lead assigned to ${targetUser.name} (${ROLE_DEFINITIONS[targetUser.role]?.label || targetUser.role}).` : 'Lead set to unassigned.');
   };
 
   const handleDeleteLead = (id, name) => {
@@ -1920,12 +1988,12 @@ export default function App() {
   const handleOpenAssignModal = (lead) => {
     setSelectedInboundLead(lead);
     // Suggest staff matching this lead's area or branch
-    const matchedStaff = users.find(
+    const matchedStaff = tenantStaffMembers.find(
       (u) =>
-        (u.role === 'teacher' || u.role === 'prvo' || u.role === 'counselor') &&
+        u.role !== 'super_admin' &&
         u.assignedBranchIds?.includes(lead.branchId || activeBranchId)
-    );
-    setTargetAssigneeId(matchedStaff?.id || users[0]?.id || '');
+    ) || tenantStaffMembers.find((u) => u.role !== 'super_admin');
+    setTargetAssigneeId(matchedStaff?.id || tenantStaffMembers[0]?.id || '');
     setIsAssignModalOpen(true);
   };
 
@@ -4807,8 +4875,10 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
             onClick={() => setActiveTab('users')}
           >
             <Shield size={16} />
-            <span>User & Role Management</span>
-            {!canManageUsers && <span className="tab-lock-pill">Admin Only</span>}
+            <span>Staff & User Management</span>
+            <span className="tab-count-pill" style={{ background: '#dbeafe', color: '#1e40af' }}>
+              {tenantStaffMembers.length} Staff
+            </span>
           </button>
 
           <button
@@ -5887,6 +5957,15 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   ))}
                 </select>
 
+                <button
+                  className="btn btn-secondary"
+                  onClick={handleOpenAddUser}
+                  title="Add Staff Member (Counselor, Telecaller, Teacher) into CRM for lead assignment"
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#eff6ff', borderColor: '#bfdbfe', color: '#1d4ed8', fontWeight: 600 }}
+                >
+                  <UserPlus size={16} color="#2563eb" />
+                  <span>+ Add Staff Member</span>
+                </button>
                 <button className="btn btn-secondary" onClick={() => setIsImportModalOpen(true)} title="Bulk Import Student Leads via CSV">
                   <Upload size={16} /> Import Leads (CSV)
                 </button>
@@ -6023,9 +6102,9 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                           style={{ padding: '4px 8px', fontSize: '0.8rem', minWidth: 200 }}
                           defaultValue=""
                         >
-                          <option value="" disabled>-- Select Staff / Teacher --</option>
-                          {users
-                            .filter((u) => u.role === 'teacher' || u.role === 'prvo' || u.role === 'counselor')
+                          <option value="" disabled>-- Select Staff Member --</option>
+                          {tenantStaffMembers
+                            .filter((u) => u.role !== 'super_admin')
                             .map((u) => (
                               <option key={u.id} value={u.id}>
                                 {u.name} ({ROLE_DEFINITIONS[u.role]?.label || u.role})
@@ -6559,9 +6638,34 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                               </td>
 
                               <td>
-                                <div className="owner-pill-sole" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, padding: '3px 8px', fontSize: '0.75rem', fontWeight: 600, color: '#1e40af' }}>
-                                  <Shield size={12} color="#2563eb" />
-                                  <span>{lead.ownerName || lead.assignedTo || 'Unassigned'}</span>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                  <div className="owner-pill-sole" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, padding: '3px 8px', fontSize: '0.75rem', fontWeight: 600, color: '#1e40af', width: 'fit-content' }}>
+                                    <Shield size={12} color="#2563eb" />
+                                    <span>{lead.ownerName || lead.assignedTo || 'Unassigned'}</span>
+                                  </div>
+                                  <select
+                                    className="select-mini-assign"
+                                    value={lead.ownerId || ''}
+                                    onChange={(e) => handleQuickAssignLead(lead.id, e.target.value)}
+                                    title="Quick assign or reassign this lead to a staff member"
+                                    style={{
+                                      fontSize: '0.7rem',
+                                      padding: '2px 6px',
+                                      borderRadius: 4,
+                                      border: '1px solid #cbd5e1',
+                                      background: '#ffffff',
+                                      color: '#334155',
+                                      cursor: 'pointer',
+                                      maxWidth: 160
+                                    }}
+                                  >
+                                    <option value="">Assign Staff...</option>
+                                    {tenantStaffMembers.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        {s.name} ({ROLE_DEFINITIONS[s.role]?.label || s.role})
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
                               </td>
 
@@ -7193,7 +7297,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
         )}
 
         {/* ======================================================== */}
-        {/* TAB 4: USER & ROLE MANAGEMENT */}
+        {/* TAB 4: STAFF & USER MANAGEMENT */}
         {/* ======================================================== */}
         {activeTab === 'users' && (
           <div>
@@ -7203,7 +7307,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 <h3>Restricted Access: Tenant Admin or Super Admin Only</h3>
                 <p>
                   You are currently logged in as <strong>{currentUser.name}</strong> ({currentUserRole.label}).
-                  Only users with <strong>Super Admin</strong> or <strong>Tenant Admin</strong> roles have permission to manage users, passwords, and role assignments.
+                  Only users with <strong>Super Admin</strong> or <strong>Tenant Admin</strong> roles have permission to manage staff members, passwords, and role assignments.
                 </p>
                 <div style={{ marginTop: 20 }}>
                   <button
@@ -7222,15 +7326,15 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                   <div>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>
-                      User & Role Management ({activeTenant.name})
+                      Staff & User Management ({activeTenant.name})
                     </h2>
                     <p style={{ fontSize: '0.825rem', color: '#64748b' }}>
-                      Add users, assign roles, create & change passwords, assign multi-branch permissions, and designate the Primary Branch.
+                      Enter staff members (Admissions Counselors, Telecallers, Branch Managers, Teachers), manage credentials, assign multi-branch access, and distribute leads.
                     </p>
                   </div>
 
                   <button className="btn btn-primary" onClick={handleOpenAddUser}>
-                    <UserPlus size={16} /> Add New User
+                    <UserPlus size={16} /> + Add Staff Member
                   </button>
                 </div>
 
@@ -7240,7 +7344,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                     <input
                       type="text"
                       className="search-input"
-                      placeholder="Search users by name, email, phone..."
+                      placeholder="Search staff by name, email, phone..."
                       value={userSearchQuery}
                       onChange={(e) => setUserSearchQuery(e.target.value)}
                     />
@@ -7252,7 +7356,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                       value={userRoleFilter}
                       onChange={(e) => setUserRoleFilter(e.target.value)}
                     >
-                      <option value="ALL">All Roles</option>
+                      <option value="ALL">All Roles ({filteredUsers.length})</option>
                       {Object.keys(ROLE_DEFINITIONS).map((k) => (
                         <option key={k} value={k}>
                           {ROLE_DEFINITIONS[k].label}
@@ -7266,8 +7370,8 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   <div className="table-header-bar">
                     <div className="table-title">
                       <Shield size={18} />
-                      <span>Tenant Users Roster</span>
-                      <span className="table-count-badge">{filteredUsers.length} users</span>
+                      <span>Staff & User Directory</span>
+                      <span className="table-count-badge">{filteredUsers.length} staff</span>
                     </div>
                   </div>
 
@@ -8051,6 +8155,61 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                 </div>
               </div>
 
+              {/* STAFF ASSIGNMENT & LEAD OWNERSHIP */}
+              <div style={{ marginTop: 12, padding: 14, background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1e40af', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <UserCheck size={16} color="#2563eb" />
+                    <span>Staff Lead Assignment (Sole Owner)</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.725rem', padding: '3px 9px', display: 'flex', alignItems: 'center', gap: 5, background: '#ffffff', borderColor: '#93c5fd', color: '#1d4ed8', fontWeight: 600, cursor: 'pointer' }}
+                    onClick={() => {
+                      handleOpenAddUser();
+                    }}
+                    title="Enter a new counselor, telecaller, or teacher into CRM"
+                  >
+                    <UserPlus size={13} color="#2563eb" />
+                    <span>+ Add New Staff Member</span>
+                  </button>
+                </div>
+
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 600 }}>
+                    Select Staff Member to Assign this Lead:
+                  </label>
+                  <select
+                    className="form-select"
+                    value={leadForm.assignedStaffId || ''}
+                    onChange={(e) => {
+                      const selId = e.target.value;
+                      const selStaff = users.find((u) => u.id === selId);
+                      setLeadForm({
+                        ...leadForm,
+                        assignedStaffId: selId,
+                        assignedStaffName: selStaff ? selStaff.name : 'Unassigned',
+                      });
+                    }}
+                  >
+                    <option value="">-- Unassigned (Inbound Pool) --</option>
+                    {tenantStaffMembers.map((staff) => {
+                      const roleLabel = ROLE_DEFINITIONS[staff.role]?.label || staff.role;
+                      const staffBranch = allBranches.find((b) => b.id === staff.primaryBranchId);
+                      return (
+                        <option key={staff.id} value={staff.id}>
+                          {staff.name} — {roleLabel} ({staffBranch?.name || 'All Branches'})
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <span className="input-hint" style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 4, display: 'block' }}>
+                    * Under CampusConnect rules, this staff member will be the sole owner responsible for counselor calls, parent messaging, campus visits, and admissions.
+                  </span>
+                </div>
+              </div>
+
               {/* DEDICATED ACADEMIC ALLOCATION: COURSE, CLASS & GROUP */}
               <div className="academic-form-box" style={{ marginTop: 14 }}>
                 <div className="academic-form-box-header">
@@ -8550,9 +8709,24 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   <span className="detail-label">Lead Source:</span>
                   <span className="source-badge-chip">{activeLead.source || 'Walk-in'}</span>
                 </div>
-                <div className="detail-row">
-                  <span className="detail-label">Sole Owner:</span>
-                  <strong style={{ color: '#2563eb' }}>{activeLead.ownerName || activeLead.assignedTo || 'Unassigned'}</strong>
+                <div className="detail-row" style={{ alignItems: 'center' }}>
+                  <span className="detail-label">Assigned Staff (Sole Owner):</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ color: '#2563eb' }}>{activeLead.ownerName || activeLead.assignedTo || 'Unassigned'}</strong>
+                    <select
+                      className="form-select select-sm"
+                      style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: 4, width: 'auto', background: '#f8fafc', borderColor: '#cbd5e1', cursor: 'pointer' }}
+                      value={activeLead.ownerId || ''}
+                      onChange={(e) => handleQuickAssignLead(activeLead.id, e.target.value)}
+                    >
+                      <option value="">-- Reassign Staff Member --</option>
+                      {tenantStaffMembers.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({ROLE_DEFINITIONS[s.role]?.label || s.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <div className="detail-row">
                   <span className="detail-label">Campus Branch:</span>
@@ -9112,8 +9286,8 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   onChange={(e) => setTargetAssigneeId(e.target.value)}
                 >
                   <option value="" disabled>-- Select Staff Member --</option>
-                  {users
-                    .filter((u) => u.role === 'teacher' || u.role === 'prvo' || u.role === 'counselor')
+                  {tenantStaffMembers
+                    .filter((u) => u.role !== 'super_admin')
                     .map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.name} — {ROLE_DEFINITIONS[u.role]?.label || u.role} ({allBranches.find(b => b.id === u.primaryBranchId)?.name || 'Campus'})
@@ -9699,7 +9873,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
             <div className="modal-header">
               <div className="modal-title">
                 <Shield size={18} color="#2563eb" />
-                <span>{isEditingUser ? `Edit User: ${selectedUserToEdit?.name}` : 'Add New User & Assign Roles'}</span>
+                <span>{isEditingUser ? `Edit Staff Member: ${selectedUserToEdit?.name}` : 'Add Staff Member & Assign Roles (Counselor / Telecaller / Teacher)'}</span>
               </div>
               <button className="btn-close" onClick={() => setIsUserModalOpen(false)}>
                 <X size={18} />
@@ -10012,7 +10186,7 @@ Sneha Reddy,Venkat Reddy,+91 98765 99999,sneha.r@sample.io,+91 98765 99999,B.Sc 
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  {isEditingUser ? 'Update User & Permissions' : 'Create User'}
+                  {isEditingUser ? 'Update Staff Member & Permissions' : 'Create Staff Member'}
                 </button>
               </div>
             </form>

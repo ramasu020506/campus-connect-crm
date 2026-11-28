@@ -3797,6 +3797,27 @@
   color: #b91c1c !important;
 }
 
+/* Quick Lead Staff Assignment Dropdown */
+.select-mini-assign {
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #334155;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 3px 6px;
+  transition: all 0.15s ease;
+}
+
+.select-mini-assign:hover,
+.select-mini-assign:focus {
+  border-color: #3b82f6;
+  background-color: #ffffff;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
 
 
 
