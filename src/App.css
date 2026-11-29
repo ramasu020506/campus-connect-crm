@@ -543,46 +543,340 @@
   font-weight: 600;
 }
 
-/* 4. Navigation Tabs */
-.app-nav-tabs {
-  background: #ffffff;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.tabs-inner {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 24px;
+/* 4. Microsoft Vertical Tabs & App Shell */
+.crm-app-shell {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-}
-
-.nav-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 16px;
-  background: transparent;
-  border: none;
-  border-bottom: 3px solid transparent;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-
-.nav-tab-btn:hover {
-  color: var(--text-main);
+  min-height: 100vh;
+  width: 100%;
   background: #f8fafc;
 }
 
-.nav-tab-btn.active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+/* Vertical Navigation Sidebar */
+.ms-vertical-sidebar {
+  width: 256px;
+  min-width: 256px;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 100;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 1px 0 4px rgba(0, 0, 0, 0.02);
+}
+
+.ms-vertical-sidebar.collapsed {
+  width: 68px;
+  min-width: 68px;
+}
+
+/* Sidebar Top Brand Header */
+.ms-sidebar-header {
+  height: 56px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+  gap: 8px;
+}
+
+.ms-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.ms-brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+}
+
+.ms-brand-text {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ms-brand-title {
+  font-size: 0.925rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.ms-brand-subtitle {
+  font-size: 0.68rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.ms-collapse-btn {
+  background: transparent;
+  border: none;
+  padding: 6px;
+  border-radius: 6px;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.ms-collapse-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Sidebar Navigation Items Container */
+.ms-sidebar-nav {
+  flex: 1;
+  padding: 10px 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* Section Group Headers */
+.ms-nav-group-header {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  padding: 8px 10px 4px;
+  white-space: nowrap;
+}
+
+/* Microsoft Fluent Vertical Tab Button */
+.ms-vertical-tab-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ms-vertical-tab-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.ms-vertical-tab-btn.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+/* Microsoft Active Indicator Bar on Left */
+.ms-vertical-tab-btn.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3.5px;
+  background: #2563eb;
+  border-radius: 0 4px 4px 0;
+}
+
+.ms-tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: #64748b;
+  transition: color 0.15s;
+}
+
+.ms-vertical-tab-btn:hover .ms-tab-icon {
+  color: #1e293b;
+}
+
+.ms-vertical-tab-btn.active .ms-tab-icon {
+  color: #2563eb;
+}
+
+.ms-tab-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-tab-badge {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ms-vertical-tab-btn.active .ms-tab-badge {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+/* Sidebar Footer */
+.ms-sidebar-footer {
+  padding: 10px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* User Card in Footer */
+.ms-user-mini-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+}
+
+.ms-user-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.775rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ms-user-details {
+  flex: 1;
+  overflow: hidden;
+}
+
+.ms-user-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-user-role {
+  font-size: 0.68rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Logout Button */
+.ms-logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid #fee2e2;
+  background: #fff5f5;
+  color: #dc2626;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.ms-logout-btn:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Collapsed Mode Rules (Slim 68px Rail) */
+.ms-vertical-sidebar.collapsed .ms-sidebar-header {
+  padding: 0;
+  justify-content: center;
+}
+
+.ms-vertical-sidebar.collapsed .ms-brand {
+  display: none;
+}
+
+.ms-vertical-sidebar.collapsed .ms-brand-text,
+.ms-vertical-sidebar.collapsed .ms-nav-group-header,
+.ms-vertical-sidebar.collapsed .ms-tab-label,
+.ms-vertical-sidebar.collapsed .ms-tab-badge,
+.ms-vertical-sidebar.collapsed .ms-user-details,
+.ms-vertical-sidebar.collapsed .ms-logout-text {
+  display: none;
+}
+
+.ms-vertical-sidebar.collapsed .ms-vertical-tab-btn {
+  justify-content: center;
+  padding: 11px 0;
+}
+
+.ms-vertical-sidebar.collapsed .ms-user-mini-card {
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.ms-vertical-sidebar.collapsed .ms-logout-btn {
+  justify-content: center;
+  padding: 8px 0;
+}
+
+/* Main Viewport Container */
+.crm-main-viewport {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  background: #f8fafc;
+}
+
+/* Legacy / Fallback Navigation Tabs (if referenced) */
+.app-nav-tabs {
+  display: none;
 }
 
 .tab-lock-pill {
@@ -3817,6 +4111,674 @@
   outline: none;
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
 }
+
+/* ======================================================== */
+/* 7. LIGHT & DARK MODE THEME TOGGLES & STYLES              */
+/* ======================================================== */
+
+/* Top Navbar Theme Toggle Pill */
+.btn-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-theme-toggle:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Vertical Sidebar Rail Theme Toggle Button */
+.ms-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ms-theme-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.ms-vertical-sidebar.collapsed .ms-theme-btn {
+  justify-content: center;
+  padding: 8px;
+}
+
+.ms-vertical-sidebar.collapsed .ms-theme-text {
+  display: none;
+}
+
+/* ======================================================== */
+/* DARK THEME STYLING OVERRIDES                             */
+/* ======================================================== */
+
+/* Theme Toggle Button in Dark Mode */
+[data-theme='dark'] .btn-theme-toggle,
+body.dark-theme .btn-theme-toggle {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme='dark'] .btn-theme-toggle:hover,
+body.dark-theme .btn-theme-toggle:hover {
+  background: #334155;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+/* Sidebar Theme Button in Dark Mode */
+[data-theme='dark'] .ms-theme-btn,
+body.dark-theme .ms-theme-btn {
+  background: #131d33;
+  border-color: #1e293b;
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .ms-theme-btn:hover,
+body.dark-theme .ms-theme-btn:hover {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: #334155;
+}
+
+/* Core Layout in Dark Mode */
+[data-theme='dark'] .app-container,
+body.dark-theme .app-container,
+[data-theme='dark'] .crm-app-shell,
+body.dark-theme .crm-app-shell,
+[data-theme='dark'] .crm-main-viewport,
+body.dark-theme .crm-main-viewport,
+[data-theme='dark'] .main-content,
+body.dark-theme .main-content {
+  background: #0b1120 !important;
+  color: #f8fafc;
+}
+
+/* Microsoft Vertical Sidebar in Dark Mode */
+[data-theme='dark'] .ms-vertical-sidebar,
+body.dark-theme .ms-vertical-sidebar {
+  background: #0f172a !important;
+  border-right-color: #1e293b !important;
+  box-shadow: 1px 0 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme='dark'] .ms-sidebar-header,
+body.dark-theme .ms-sidebar-header {
+  background: #0f172a !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme='dark'] .ms-sidebar-footer,
+body.dark-theme .ms-sidebar-footer {
+  background: #0f172a !important;
+  border-top-color: #1e293b !important;
+}
+
+[data-theme='dark'] .ms-brand-title {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .ms-brand-subtitle {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .ms-collapse-btn {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .ms-collapse-btn:hover {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .ms-nav-group-header {
+  color: #64748b !important;
+}
+
+[data-theme='dark'] .ms-vertical-tab-btn {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .ms-vertical-tab-btn:hover {
+  background: #1e293b !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .ms-vertical-tab-btn.active {
+  background: rgba(59, 130, 246, 0.18) !important;
+  color: #60a5fa !important;
+}
+
+[data-theme='dark'] .ms-vertical-tab-btn.active .ms-tab-icon {
+  color: #60a5fa !important;
+}
+
+[data-theme='dark'] .ms-tab-badge {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .ms-user-mini-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme='dark'] .ms-user-name {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .ms-user-role {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .ms-logout-btn {
+  background: rgba(220, 38, 38, 0.12) !important;
+  border-color: rgba(220, 38, 38, 0.25) !important;
+  color: #f87171 !important;
+}
+
+[data-theme='dark'] .ms-logout-btn:hover {
+  background: rgba(220, 38, 38, 0.22) !important;
+  color: #fca5a5 !important;
+}
+
+/* App Header & Navigation in Dark Mode */
+[data-theme='dark'] .app-header,
+body.dark-theme .app-header {
+  background: #0f172a !important;
+  border-bottom-color: #1e293b !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+}
+
+[data-theme='dark'] .brand-title {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .brand-subtitle {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .tenant-bar {
+  background: #070c18 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme='dark'] .tenant-select {
+  background: #131d33 !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+[data-theme='dark'] .tenant-fixed-notice {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+/* Active Branch Selector in Dark Mode */
+[data-theme='dark'] .branch-selector-btn {
+  background: #131d33 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .branch-selector-btn:hover {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+}
+
+[data-theme='dark'] .branch-active-org {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .branch-active-name {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .branch-dropdown-menu {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme='dark'] .dropdown-header-note {
+  background: #0b1120 !important;
+  border-bottom-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .dropdown-branch-item {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .dropdown-branch-item:hover {
+  background: #1e293b !important;
+}
+
+[data-theme='dark'] .dropdown-branch-item.is-active {
+  background: rgba(59, 130, 246, 0.15) !important;
+}
+
+[data-theme='dark'] .branch-item-name {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .branch-item-city {
+  color: #94a3b8 !important;
+}
+
+/* User Menu & Profile in Dark Mode */
+[data-theme='dark'] .user-profile-btn {
+  background: #131d33 !important;
+  border-color: #334155 !important;
+}
+
+[data-theme='dark'] .user-profile-btn:hover {
+  background: #1e293b !important;
+}
+
+[data-theme='dark'] .user-name-line strong {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .user-branch-line {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .user-menu-dropdown {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme='dark'] .user-menu-header {
+  background: #0b1120 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme='dark'] .user-menu-name {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .user-menu-email {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .user-menu-switch-title {
+  background: #0f172a !important;
+  border-top-color: #1e293b !important;
+  border-bottom-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .user-menu-item {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .user-menu-item:hover {
+  background: #1e293b !important;
+}
+
+[data-theme='dark'] .user-menu-item.active-user {
+  background: rgba(59, 130, 246, 0.15) !important;
+}
+
+[data-theme='dark'] .user-item-name span {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .user-item-meta {
+  color: #94a3b8 !important;
+}
+
+/* Context Banner in Dark Mode */
+[data-theme='dark'] .context-banner {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border-bottom-color: rgba(16, 185, 129, 0.25) !important;
+  color: #34d399 !important;
+}
+
+[data-theme='dark'] .btn-reset-default {
+  background: rgba(16, 185, 129, 0.2) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: #a7f3d0 !important;
+}
+
+/* Claude AI Hero Banner in Dark Mode */
+[data-theme='dark'] .dashboard-claude-hero,
+body.dark-theme .dashboard-claude-hero {
+  background: linear-gradient(135deg, #131d33 0%, #17223b 50%, #0f172a 100%) !important;
+  border: 1px solid #1e293b !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-theme='dark'] .dashboard-claude-hero h1,
+body.dark-theme .dashboard-claude-hero h1 {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .dashboard-claude-hero p,
+body.dark-theme .dashboard-claude-hero p {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .dashboard-claude-hero button.btn,
+body.dark-theme .dashboard-claude-hero button.btn {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme='dark'] .dashboard-claude-hero button.btn:hover,
+body.dark-theme .dashboard-claude-hero button.btn:hover {
+  background: #28354f !important;
+  color: #ffffff !important;
+  border-color: #475569 !important;
+}
+
+/* Cards & Metric Blocks in Dark Mode */
+[data-theme='dark'] .metric-card,
+body.dark-theme .metric-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme='dark'] .metric-info h4 {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .metric-value {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .card,
+[data-theme='dark'] .chart-card,
+[data-theme='dark'] .dashboard-card,
+[data-theme='dark'] .analytics-card,
+[data-theme='dark'] .quick-actions-card,
+body.dark-theme .card,
+body.dark-theme .chart-card,
+body.dark-theme .dashboard-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+[data-theme='dark'] .card-title,
+[data-theme='dark'] .chart-title,
+[data-theme='dark'] .section-title,
+[data-theme='dark'] .section-subtitle {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .card-header,
+[data-theme='dark'] .chart-header {
+  border-bottom-color: #1e293b !important;
+}
+
+/* Leads Table & Data Tables in Dark Mode */
+[data-theme='dark'] .leads-table-card,
+[data-theme='dark'] .leads-table-container,
+[data-theme='dark'] .table-responsive,
+body.dark-theme .leads-table-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme='dark'] table,
+body.dark-theme table {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] th,
+body.dark-theme th {
+  background: #0f172a !important;
+  color: #94a3b8 !important;
+  border-bottom: 1px solid #1e293b !important;
+}
+
+[data-theme='dark'] td,
+body.dark-theme td {
+  border-bottom: 1px solid #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] tbody tr:hover td,
+body.dark-theme tbody tr:hover td {
+  background: #17233e !important;
+}
+
+[data-theme='dark'] .lead-name-text {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .lead-parent-phone {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .lead-id-pill {
+  background: #1e293b !important;
+  color: #60a5fa !important;
+  border-color: #334155 !important;
+}
+
+[data-theme='dark'] .pagination-bar {
+  background: #0f172a !important;
+  border-top-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .search-filter-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme='dark'] .select-mini-assign {
+  background-color: #131d33 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* Inputs, Selects & Textareas in Dark Mode */
+[data-theme='dark'] input[type="text"],
+[data-theme='dark'] input[type="search"],
+[data-theme='dark'] input[type="email"],
+[data-theme='dark'] input[type="password"],
+[data-theme='dark'] input[type="number"],
+[data-theme='dark'] input[type="date"],
+[data-theme='dark'] input[type="tel"],
+[data-theme='dark'] .form-input,
+[data-theme='dark'] .form-select,
+[data-theme='dark'] .form-textarea,
+[data-theme='dark'] .search-input,
+[data-theme='dark'] .select-filter,
+[data-theme='dark'] select,
+[data-theme='dark'] textarea,
+body.dark-theme input[type="text"],
+body.dark-theme select,
+body.dark-theme textarea {
+  background: #131d33 !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+[data-theme='dark'] .form-label,
+body.dark-theme .form-label {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] input::placeholder,
+[data-theme='dark'] textarea::placeholder {
+  color: #64748b !important;
+}
+
+[data-theme='dark'] .btn-secondary,
+body.dark-theme .btn-secondary {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme='dark'] .btn-secondary:hover,
+body.dark-theme .btn-secondary:hover {
+  background: #28354f !important;
+  color: #ffffff !important;
+  border-color: #475569 !important;
+}
+
+[data-theme='dark'] .btn-outline {
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .btn-outline:hover {
+  background: #1e293b !important;
+  color: #ffffff !important;
+}
+
+/* Modals & Dialogs in Dark Mode */
+[data-theme='dark'] .modal-backdrop,
+[data-theme='dark'] .modal-overlay,
+body.dark-theme .modal-backdrop,
+body.dark-theme .modal-overlay {
+  background: rgba(0, 0, 0, 0.78) !important;
+}
+
+[data-theme='dark'] .modal-dialog,
+[data-theme='dark'] .settings-modal-dialog,
+[data-theme='dark'] .lead-detail-modal,
+[data-theme='dark'] .qr-modal-dialog,
+body.dark-theme .modal-dialog {
+  background: #131d33 !important;
+  border: 1px solid #1e293b !important;
+  color: #f8fafc !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7) !important;
+}
+
+[data-theme='dark'] .modal-header,
+body.dark-theme .modal-header {
+  background: #131d33 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme='dark'] .modal-title,
+body.dark-theme .modal-title {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .modal-body,
+body.dark-theme .modal-body {
+  background: #131d33 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .modal-footer,
+body.dark-theme .modal-footer {
+  background: #0f172a !important;
+  border-top-color: #1e293b !important;
+}
+
+[data-theme='dark'] .btn-close {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .btn-close:hover {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+/* Pipeline & Kanban Board in Dark Mode */
+[data-theme='dark'] .pipeline-stage-column,
+[data-theme='dark'] .kanban-col {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme='dark'] .pipeline-lead-card,
+[data-theme='dark'] .kanban-card {
+  background: #131d33 !important;
+  border-color: #28354f !important;
+  color: #f8fafc !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme='dark'] .pipeline-lead-card:hover,
+[data-theme='dark'] .kanban-card:hover {
+  border-color: #3b82f6 !important;
+  background: #17233e !important;
+}
+
+/* Detail Drawer & Side Panels in Dark Mode */
+[data-theme='dark'] .lead-detail-drawer,
+[data-theme='dark'] .drawer-container,
+[data-theme='dark'] .side-panel {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .drawer-header,
+[data-theme='dark'] .drawer-footer {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme='dark'] .activity-card-inner {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+[data-theme='dark'] .timeline-item {
+  border-left-color: #334155 !important;
+}
+
+/* Drill-Down Popovers & Cards in Dark Mode */
+[data-theme='dark'] .drilldown-record-card {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .drilldown-record-card:hover {
+  border-color: #3b82f6 !important;
+  background: #1a2642 !important;
+}
+
+[data-theme='dark'] .drilldown-popover {
+  background: #131d33 !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
 
 
 

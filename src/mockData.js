@@ -2,9 +2,48 @@
 
 export const generateTenantId = () => `TNT-${Math.floor(10000 + Math.random() * 90000)}`;
 export const generateUserId = () => `usr-${Math.floor(100 + Math.random() * 900)}`;
+
+// Generates a tenant-scoped unique user ID (e.g. USR-101, USR-102)
+export const generateTenantUserId = (tenantId = 'TNT-001', existingUsers = []) => {
+  const tenantUsers = (existingUsers || []).filter((u) => u.tenantId === tenantId);
+  let seq = tenantUsers.length + 1;
+  let candidate = `USR-${100 + seq}`;
+  while (
+    (existingUsers || []).some(
+      (u) =>
+        u.tenantId === tenantId &&
+        (((u.userId && u.userId.toUpperCase() === candidate)) ||
+          ((u.id && u.id.toUpperCase() === candidate)))
+    )
+  ) {
+    seq++;
+    candidate = `USR-${100 + seq}`;
+  }
+  return candidate;
+};
+
+// Generates a tenant-scoped unique Employee ID (e.g. EMP-101, EMP-102)
+export const generateTenantEmployeeId = (tenantId = 'TNT-001', existingUsers = []) => {
+  const tenantUsers = (existingUsers || []).filter((u) => u.tenantId === tenantId);
+  let seq = tenantUsers.length + 1;
+  let candidate = `EMP-${100 + seq}`;
+  while (
+    (existingUsers || []).some(
+      (u) =>
+        u.tenantId === tenantId &&
+        u.employeeId &&
+        u.employeeId.toUpperCase() === candidate
+    )
+  ) {
+    seq++;
+    candidate = `EMP-${100 + seq}`;
+  }
+  return candidate;
+};
 export const generateCourseId = () => `crs-${Math.floor(100 + Math.random() * 900)}`;
 export const generateClassId = () => `cls-${Math.floor(100 + Math.random() * 900)}`;
 export const generateGroupId = () => `grp-${Math.floor(100 + Math.random() * 900)}`;
+export const generateAcademicYearId = () => `ay-${Math.floor(100 + Math.random() * 900)}`;
 export const generateLeadId = () => `CC-${Math.floor(1000 + Math.random() * 9000)}`;
 export const generateBranchId = () => `branch-${Math.floor(10 + Math.random() * 90)}`;
 export const generatePassword = () => {
@@ -16,25 +55,15 @@ export const generatePassword = () => {
   return pass;
 };
 
-// 1. Initial Starting Tenant (Zero dummy tenants, begin from clean scratch)
-export const INITIAL_TENANTS = [
-  {
-    id: "TNT-001",
-    name: "Primary Institution",
-    code: "MAIN",
-    domain: "app.campusconnect.io",
-    tier: "Enterprise SaaS Plan",
-    createdAt: "2026-11-27",
-    contactEmail: "rahman.rjy@gmail.com",
-  },
-];
+// 1. Initial Starting Tenant (Zero dummy tenants, begin 100% fresh from scratch)
+export const INITIAL_TENANTS = [];
 
 // 2. Role Definitions & Permissions
 export const ROLE_DEFINITIONS = {
   super_admin: {
     key: "super_admin",
-    label: "Platform Admin",
-    description: "Full global system access across all tenants, users, organizations, and branches",
+    label: "Super Admin",
+    description: "Consortium-wide global administrator across all campuses, settings, staff and reports",
     badgeClass: "badge-super-admin",
     color: "#7c3aed",
     bg: "#f5f3ff",
@@ -44,36 +73,36 @@ export const ROLE_DEFINITIONS = {
     canManageClasses: true,
     canManageLeads: true,
   },
-  tenant_admin: {
-    key: "tenant_admin",
-    label: "Tenant Super Admin",
-    description: "Highest administrative authority within the tenant: manages organization, branches, staff, courses, and leads",
-    badgeClass: "badge-tenant-admin",
-    color: "#2563eb",
-    bg: "#eff6ff",
+  management: {
+    key: "management",
+    label: "Management / Director",
+    description: "Executive trustees and directors: full visibility across all branches, targets, financial reports, and scholarship concession approvals",
+    badgeClass: "badge-management",
+    color: "#4f46e5",
+    bg: "#eef2ff",
     canManageUsers: true,
     canManageTenants: false,
     canManageBranches: true,
     canManageClasses: true,
     canManageLeads: true,
   },
-  branch_manager: {
-    key: "branch_manager",
-    label: "Branch Manager",
-    description: "Supervises operations, batches, and lead pipelines for assigned branches",
-    badgeClass: "badge-branch-manager",
+  branch_head: {
+    key: "branch_head",
+    label: "Branch Head / Principal",
+    description: "Supervises campus admissions, counselor quotas, targets, and fee collections for their campus",
+    badgeClass: "badge-branch-head",
     color: "#0891b2",
     bg: "#ecfeff",
-    canManageUsers: false,
+    canManageUsers: true,
     canManageTenants: false,
     canManageBranches: false,
     canManageClasses: true,
     canManageLeads: true,
   },
-  admissions_counselor: {
-    key: "admissions_counselor",
-    label: "Admissions Counselor",
-    description: "Manages inquiries, applications, and admissions for assigned branches",
+  counsellor: {
+    key: "counsellor",
+    label: "Admissions Counsellor",
+    description: "Handles student inquiries, campus tours, parent counseling, follow-ups, and enrollment conversion",
     badgeClass: "badge-counselor",
     color: "#16a34a",
     bg: "#f0fdf4",
@@ -86,7 +115,7 @@ export const ROLE_DEFINITIONS = {
   telecaller: {
     key: "telecaller",
     label: "Telecaller / Calling Executive",
-    description: "Makes outbound phone outreach, qualifies student inquiries, and logs follow-ups",
+    description: "High-volume outbound caller: qualifies leads, schedules campus visits, and records call dispositions",
     badgeClass: "badge-telecaller",
     color: "#0284c7",
     bg: "#f0f9ff",
@@ -96,9 +125,62 @@ export const ROLE_DEFINITIONS = {
     canManageClasses: false,
     canManageLeads: true,
   },
+  front_office: {
+    key: "front_office",
+    label: "Front Office / Reception",
+    description: "Greets visiting parents, issues digital visitor passes, records walk-ins, and checks in scheduled campus tours",
+    badgeClass: "badge-front-office",
+    color: "#ea580c",
+    bg: "#fff7ed",
+    canManageUsers: false,
+    canManageTenants: false,
+    canManageBranches: false,
+    canManageClasses: false,
+    canManageLeads: true,
+  },
+  // Aliases for backward compatibility with existing saved profiles
+  tenant_admin: {
+    key: "tenant_admin",
+    label: "Management / Super Admin",
+    description: "Highest administrative authority within the tenant: manages organization, branches, staff, courses, and leads",
+    badgeClass: "badge-tenant-admin",
+    color: "#2563eb",
+    bg: "#eff6ff",
+    canManageUsers: true,
+    canManageTenants: false,
+    canManageBranches: true,
+    canManageClasses: true,
+    canManageLeads: true,
+  },
+  branch_manager: {
+    key: "branch_manager",
+    label: "Branch Head / Principal",
+    description: "Supervises operations, batches, and lead pipelines for assigned branches",
+    badgeClass: "badge-branch-manager",
+    color: "#0891b2",
+    bg: "#ecfeff",
+    canManageUsers: false,
+    canManageTenants: false,
+    canManageBranches: false,
+    canManageClasses: true,
+    canManageLeads: true,
+  },
+  admissions_counselor: {
+    key: "admissions_counselor",
+    label: "Admissions Counsellor",
+    description: "Manages inquiries, applications, and admissions for assigned branches",
+    badgeClass: "badge-counselor",
+    color: "#16a34a",
+    bg: "#f0fdf4",
+    canManageUsers: false,
+    canManageTenants: false,
+    canManageBranches: false,
+    canManageClasses: false,
+    canManageLeads: true,
+  },
   academic_staff: {
     key: "academic_staff",
-    label: "Academic Staff / Faculty",
+    label: "Academic Faculty",
     description: "Views classes, student batches, and rosters for assigned branches",
     badgeClass: "badge-faculty",
     color: "#d97706",
@@ -353,11 +435,14 @@ export function isCategoryPermittedForRole(categoryId, roleKey, roleDefinitions 
 export const INITIAL_USERS = [
   {
     id: "usr-platform-admin",
-    tenantId: "TNT-001",
+    userId: "ADMIN-MASTER",
+    employeeId: "EMP-001",
+    tenantId: null,
     name: "Rahman",
     email: "rahman.rjy@gmail.com",
     role: "super_admin",
     password: "Rahman@777",
+    mustChangePassword: false,
     phone: "+91 98765 00001",
     assignedBranchIds: [],
     primaryBranchId: null,
@@ -389,6 +474,34 @@ export const GROUP_TYPES = [
 ];
 
 export const INITIAL_GROUPS = [];
+
+// 7B. Academic Years
+export const INITIAL_ACADEMIC_YEARS = [
+  {
+    id: "ay-2025-2026",
+    name: "2025-2026",
+    startDate: "2025-06-01",
+    endDate: "2026-05-31",
+    isCurrent: true,
+    status: "Active",
+  },
+  {
+    id: "ay-2026-2027",
+    name: "2026-2027",
+    startDate: "2026-06-01",
+    endDate: "2027-05-31",
+    isCurrent: false,
+    status: "Upcoming",
+  },
+  {
+    id: "ay-2024-2025",
+    name: "2024-2025",
+    startDate: "2024-06-01",
+    endDate: "2025-05-31",
+    isCurrent: false,
+    status: "Completed",
+  },
+];
 
 // 8. Student Inquiries & Leads (Starts empty for clean CRM usage)
 export const INITIAL_LEADS = [];
@@ -460,29 +573,67 @@ export const INITIAL_DROP_REASONS = [
   },
 ];
 
-// Lead Acquisition Sources
+// Lead Acquisition Sources (Full Multi-Channel Intake)
 export const LEAD_SOURCES = [
-  "Teacher PRV Mobile App",
   "Walk-in",
-  "WhatsApp Inquiry",
-  "Google Ads",
-  "Meta / Facebook Ads",
+  "Phone Inquiry",
   "Website Inquiry Form",
-  "Bulk File Upload / Area Ingestion",
-  "Referral / Word of Mouth"
+  "WhatsApp Inquiry",
+  "Facebook / Instagram Ads",
+  "Google Ads",
+  "Referral / Word of Mouth",
+  "School Visit / Education Event",
+  "Campus QR Code Form",
+  "Excel / Bulk Upload",
+  "Teacher PRV Mobile App",
 ];
 
 // 10. Branch Activities Log (Starts clean)
 export const INITIAL_BRANCH_ACTIVITIES = [];
 
+// 9-Stage Full Admissions Funnel (Educational CRM Industry Standard)
+export const ADMISSION_FUNNEL_STAGES = [
+  { key: 'New', label: 'New Inquiry', color: '#3b82f6', bg: '#eff6ff', description: 'Fresh inquiry captured from walk-in, web, ads, QR or referral' },
+  { key: 'Contacted', label: 'Contacted', color: '#0284c7', bg: '#f0f9ff', description: 'Telecaller or counselor reached out and spoke with parent/student' },
+  { key: 'Interested', label: 'Interested', color: '#0d9488', bg: '#f0fdfa', description: 'Parent interested in curriculum, fee structure, and facilities' },
+  { key: 'Visit Scheduled', label: 'Visit Scheduled', color: '#8b5cf6', bg: '#f5f3ff', description: 'Campus visit, lab tour, or door visit appointment confirmed' },
+  { key: 'Visited', label: 'Campus Visited', color: '#6366f1', bg: '#eef2ff', description: 'Parent & student visited campus and completed counselor briefing' },
+  { key: 'Application', label: 'Application Form', color: '#d97706', bg: '#fffbeb', description: 'Formal admission application submitted with candidate credentials' },
+  { key: 'Verification', label: 'Doc Verification', color: '#ea580c', bg: '#fff7ed', description: '10th memo, TC, conduct certificate, Aadhaar and eligibility verified' },
+  { key: 'Admission Offered', label: 'Admission Offered', color: '#059669', bg: '#ecfdf5', description: 'Provisional seat allocated with scholarship concession and fee quota' },
+  { key: 'Fee Paid', label: 'Fee Paid (Converted)', color: '#16a34a', bg: '#f0fdf4', description: 'Admission fee collected, official receipt issued, student enrolled' },
+];
+
+// Side Statuses (Alternative Dispositions)
+export const SIDE_STATUS_LIST = [
+  { key: 'Follow-up Later', label: 'Follow-up Later', color: '#d97706', bg: '#fffbeb', isSide: true },
+  { key: 'Not Reachable', label: 'Not Reachable', color: '#f59e0b', bg: '#fef3c7', isSide: true },
+  { key: 'Not Interested', label: 'Not Interested', color: '#64748b', bg: '#f1f5f9', isSide: true },
+  { key: 'Lost', label: 'Lost / Dropped', color: '#ef4444', bg: '#fef2f2', isSide: true, requiresReason: true },
+  { key: 'Duplicate', label: 'Duplicate Entry', color: '#94a3b8', bg: '#f8fafc', isSide: true },
+  { key: 'Invalid', label: 'Invalid / Wrong No', color: '#6b7280', bg: '#f3f4f6', isSide: true },
+];
+
 export const STATUS_LIST = [
   "All Statuses",
-  "Inquiry",
+  "New",
+  "Inquiry", // Backward compatibility alias
   "Contacted",
-  "Applied",
-  "Admitted",
-  "Enrolled",
+  "Interested",
+  "Visit Scheduled",
+  "Visited",
+  "Application",
+  "Verification",
+  "Admission Offered",
+  "Fee Paid",
+  "Admitted", // Backward compatibility alias
+  "Enrolled", // Backward compatibility alias
+  "Follow-up Later",
+  "Not Reachable",
+  "Not Interested",
   "Lost",
+  "Duplicate",
+  "Invalid",
 ];
 
 export const ATTEND_STATUS_LIST = [
@@ -491,4 +642,36 @@ export const ATTEND_STATUS_LIST = [
   "Walk-in Verified",
   "Not Attended",
   "Pending"
+];
+
+// Call Outcome Dispositions
+export const CALL_DISPOSITIONS = [
+  { value: "connected_interested", label: "Connected - Highly Interested" },
+  { value: "connected_callback", label: "Connected - Call Back Later" },
+  { value: "connected_visit_booked", label: "Connected - Campus Visit Booked" },
+  { value: "ringing_no_answer", label: "Ringing - No Answer" },
+  { value: "busy", label: "Line Busy" },
+  { value: "switched_off", label: "Switched Off / Out of Coverage" },
+  { value: "wrong_number", label: "Wrong Number / Invalid Contact" },
+  { value: "not_interested", label: "Not Interested" },
+];
+
+// Pragati Educational Institutions Campuses
+export const DEFAULT_PRAGATI_CAMPUSES = [
+  { id: "branch-kkd", code: "KKD", name: "Kakinada Main Campus", city: "Kakinada", district: "East Godavari", state: "Andhra Pradesh", address: "Main Road, Ramanayyapeta, Kakinada" },
+  { id: "branch-pdp", code: "PDP", name: "Peddapuram Campus", city: "Peddapuram", district: "East Godavari", state: "Andhra Pradesh", address: "Samalkota Road, Peddapuram" },
+  { id: "branch-jpn", code: "JPN", name: "Jagapathi Nagaram Campus", city: "Jagapathi Nagaram", district: "East Godavari", state: "Andhra Pradesh", address: "Near Center, Jagapathi Nagaram" },
+  { id: "branch-rjy", code: "RJY", name: "Rajamahendravaram Campus", city: "Rajamahendravaram", district: "East Godavari", state: "Andhra Pradesh", address: "Danavaipeta / Main Road, Rajahmundry" },
+  { id: "branch-rvp", code: "RVP", name: "Ravulapalem Campus", city: "Ravulapalem", district: "Konaseema", state: "Andhra Pradesh", address: "National Highway Center, Ravulapalem" },
+];
+
+// Document Checklist Template
+export const MANDATORY_DOCUMENT_TYPES = [
+  { id: "doc-10th-memo", name: "10th Class Marks Memo / SSC Certificate", required: true },
+  { id: "doc-tc", name: "Transfer Certificate (TC) from Previous School/College", required: true },
+  { id: "doc-study-cert", name: "Study / Bonafide / Conduct Certificate", required: true },
+  { id: "doc-aadhaar", name: "Student & Parent Aadhaar Card Copies", required: true },
+  { id: "doc-photos", name: "Passport Size Color Photographs (4 Nos)", required: true },
+  { id: "doc-caste-income", name: "Caste / Income / EWS Certificate (If Concession Claimed)", required: false },
+  { id: "doc-inter-hallticket", name: "Inter / Entrance Exam Hall Ticket (For Degree/B.Ed)", required: false },
 ];

@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .firebase/
+.wrangler/
+chrome_*
+*.bak
+src/backup_pre_phase2/
+
